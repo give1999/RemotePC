@@ -31,7 +31,7 @@ if (-not $scriptDir) {
     $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 }
 $mainPath = Join-Path $scriptDir "main.py"
-$mainPath = [System.IO.Path]::GetFullPath($mainPath)
+$projectRoot = Split-Path -Parent $scriptDir
 
 $isAdmin = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 $isInAdminRole = $isAdmin.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -42,8 +42,7 @@ if (-not $isInAdminRole) {
 }
 
 # В планировщике задач Windows внутренние кавычки в аргументе /tr должны быть экранированы с помощью обратного слэша и кавычки.
-# Например, /tr "\"C:\Python\pythonw.exe\" \"C:\path\to\main.py\""
-$taskRun = "\`"$pythonPath\`" \`"$mainPath\`""
+$taskRun = "cmd.exe /c cd /d \`"$projectRoot\`" && \`"$pythonPath\`" -m server.main"
 
 $process = Start-Process -FilePath "schtasks.exe" -ArgumentList "/create /tn `"RemotePCServer`" /tr `"$taskRun`" /sc onlogon /rl highest /f" -NoNewWindow -PassThru -Wait
 
