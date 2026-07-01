@@ -123,5 +123,28 @@ class TestServerIntegration(unittest.IsolatedAsyncioTestCase):
         finally:
             await server.stop()
 
+class TestAutostartScripts(unittest.TestCase):
+    def test_install_script_exists_and_contains_keywords(self):
+        import os
+        script_path = os.path.join("server", "install_autostart.ps1")
+        self.assertTrue(os.path.exists(script_path))
+        with open(script_path, "r", encoding="utf-8") as f:
+            content = f.read()
+        
+        keywords = ["schtasks", "RemotePCServer", "/rl highest", "/sc onlogon"]
+        for kw in keywords:
+            self.assertIn(kw, content)
+
+    def test_uninstall_script_exists_and_contains_keywords(self):
+        import os
+        script_path = os.path.join("server", "uninstall_autostart.ps1")
+        self.assertTrue(os.path.exists(script_path))
+        with open(script_path, "r", encoding="utf-8") as f:
+            content = f.read()
+        
+        keywords = ["schtasks", "RemotePCServer", "/delete"]
+        for kw in keywords:
+            self.assertIn(kw, content)
+
 if __name__ == "__main__":
     unittest.main()
