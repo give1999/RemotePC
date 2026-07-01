@@ -112,7 +112,7 @@ class TestPowerManagerEdgeCases(unittest.TestCase):
 
 class TestWebSocketConcurrency(unittest.IsolatedAsyncioTestCase):
     async def test_rapid_concurrency(self):
-        server = WebSocketServer(host="127.0.0.1", port=8084, dry_run=True)
+        server = WebSocketServer(host="127.0.0.1", port=8104, dry_run=True)
         # Mock emulator and power manager to avoid actual OS input simulation
         server.emulator = MagicMock()
         server.power_manager = MagicMock()
@@ -125,7 +125,7 @@ class TestWebSocketConcurrency(unittest.IsolatedAsyncioTestCase):
         
         async def mock_client():
             try:
-                async with websockets.connect("ws://127.0.0.1:8084") as ws:
+                async with websockets.connect("ws://127.0.0.1:8104") as ws:
                     # Read a frame
                     frame = await ws.recv()
                     self.assertEqual(frame, b"fake_jpeg")
