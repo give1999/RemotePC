@@ -1,6 +1,0 @@
-2026-07-01 23:09:29,621 [INFO] root: Starting RemotePC Windows Server Application
-2026-07-01 23:09:29,621 [INFO] root: Arguments parsed: host=0.0.0.0, port=8082, dry_run=False, fps=20, quality=70
-2026-07-01 23:09:29,700 [INFO] root: InputEmulator initialized
-2026-07-01 23:09:29,700 [INFO] root: PowerManager initialized
-2026-07-01 23:09:29,703 [INFO] root: Starting WebSocket server on ws://0.0.0.0:8082 with dry_run=False
-2026-07-01 23:09:30,498 [INFO] websockets.server: server listening on 0.0.0.0:8082

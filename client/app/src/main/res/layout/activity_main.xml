@@ -4,180 +4,18 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="#121212"
     tools:context=".MainActivity">
 
-    <com.google.android.material.tabs.TabLayout
-        android:id="@+id/tabLayout"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        app:layout_constraintTop_toTopOf="parent"
-        app:tabMode="fixed"
-        app:tabGravity="fill">
-
-        <com.google.android.material.tabs.TabItem
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="WOL" />
-
-        <com.google.android.material.tabs.TabItem
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Подключение" />
-
-        <com.google.android.material.tabs.TabItem
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Управление" />
-
-        <com.google.android.material.tabs.TabItem
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Питание" />
-    </com.google.android.material.tabs.TabLayout>
-
-    <!-- Вкладка 1: Wake-on-LAN -->
-    <ScrollView
-        android:id="@+id/layout_wol"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:visibility="visible"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/tabLayout">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="16dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Wake-on-LAN"
-                android:textSize="20sp"
-                android:textStyle="bold"
-                android:layout_marginBottom="16dp" />
-
-            <com.google.android.material.textfield.TextInputLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
-                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/et_mac_address"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:hint="MAC-адрес (например, AA:BB:CC:DD:EE:FF)"
-                    android:inputType="text" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.textfield.TextInputLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/et_broadcast_ip"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:hint="Broadcast IP (например, 255.255.255.255)"
-                    android:inputType="text" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <Button
-                android:id="@+id/btn_wake_pc"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Включить ПК" />
-        </LinearLayout>
-    </ScrollView>
-
-    <!-- Вкладка 2: Подключение -->
-    <ScrollView
-        android:id="@+id/layout_connection"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/tabLayout">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:padding="16dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Подключение к серверу"
-                android:textSize="20sp"
-                android:textStyle="bold"
-                android:layout_marginBottom="16dp" />
-
-            <com.google.android.material.textfield.TextInputLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="8dp"
-                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/et_server_ip"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:hint="IP-адрес сервера"
-                    android:inputType="text" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <com.google.android.material.textfield.TextInputLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="16dp"
-                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
-
-                <com.google.android.material.textfield.TextInputEditText
-                    android:id="@+id/et_server_port"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:hint="Порт"
-                    android:inputType="number" />
-            </com.google.android.material.textfield.TextInputLayout>
-
-            <Button
-                android:id="@+id/btn_connect"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Подключиться"
-                android:layout_marginBottom="8dp" />
-
-            <Button
-                android:id="@+id/btn_auto_discover"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Автопоиск"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_marginBottom="16dp" />
-
-            <TextView
-                android:id="@+id/tv_connection_status"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Статус: Не подключен"
-                android:textSize="16sp"
-                android:textAlignment="center" />
-        </LinearLayout>
-    </ScrollView>
-
-    <!-- Вкладка 3: Управление -->
+    <!-- Вкладка: Управление -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/layout_control"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/tabLayout">
+        android:visibility="visible"
+        android:background="#121212"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toTopOf="@id/tabLayout">
 
         <EditText
             android:id="@+id/hidden_edit_text"
@@ -196,7 +34,7 @@
             android:id="@+id/iv_screen_stream"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:background="#FF222222"
+            android:background="#1A1A1A"
             android:contentDescription="Экран удаленного ПК"
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintBottom_toTopOf="@id/layout_scale_portrait" />
@@ -209,6 +47,8 @@
             android:gravity="center"
             android:layout_marginStart="16dp"
             android:layout_marginEnd="16dp"
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="8dp"
             app:layout_constraintBottom_toTopOf="@id/layout_checkboxes"
             app:layout_constraintTop_toBottomOf="@id/iv_screen_stream">
 
@@ -235,6 +75,7 @@
             android:gravity="center"
             android:layout_marginStart="16dp"
             android:layout_marginEnd="16dp"
+            android:layout_marginBottom="8dp"
             app:layout_constraintBottom_toTopOf="@id/layout_control_buttons"
             app:layout_constraintTop_toBottomOf="@id/layout_scale_portrait">
 
@@ -243,20 +84,23 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp"
-                android:text="ПКМ" />
+                android:text="ПКМ"
+                android:textColor="#FFFFFF" />
 
             <CheckBox
                 android:id="@+id/cb_drag_mode"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp"
-                android:text="Перетаскивание" />
+                android:text="Перетаскивание"
+                android:textColor="#FFFFFF" />
 
             <CheckBox
                 android:id="@+id/cb_trackpad_mode"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Трекпад" />
+                android:text="Трекпад"
+                android:textColor="#FFFFFF" />
         </LinearLayout>
 
         <LinearLayout
@@ -296,7 +140,7 @@
             app:layout_constraintRight_toRightOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
-        <!-- Боковая панель управления для альбомной ориентации (по умолчанию скрыта) -->
+        <!-- Боковая панель управления для альбомной ориентации -->
         <ScrollView
             android:id="@+id/layout_sidebar"
             android:layout_width="240dp"
@@ -412,14 +256,15 @@
         </ScrollView>
     </androidx.constraintlayout.widget.ConstraintLayout>
 
-    <!-- Вкладка 4: Питание -->
+    <!-- Вкладка: Питание -->
     <ScrollView
         android:id="@+id/layout_power"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/tabLayout">
+        android:background="#121212"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toTopOf="@id/tabLayout">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -432,24 +277,33 @@
                 android:layout_height="wrap_content"
                 android:text="Управление питанием"
                 android:textSize="20sp"
+                android:textColor="#FFFFFF"
                 android:textStyle="bold"
                 android:layout_marginBottom="24dp" />
 
             <Button
-                android:id="@+id/btn_power_off"
+                android:id="@+id/btn_wake_pc"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Выключение"
-                android:layout_marginBottom="12dp"
-                android:backgroundTint="#FFE57373" />
+                android:text="Включить ПК (WOL)"
+                android:layout_marginBottom="24dp"
+                android:backgroundTint="#FF4CAF50"
+                android:textColor="#FFFFFF" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:background="#333333"
+                android:layout_marginBottom="24dp" />
 
             <Button
-                android:id="@+id/btn_reboot"
+                android:id="@+id/btn_lock"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Перезагрузка"
+                android:text="Блокировка"
                 android:layout_marginBottom="12dp"
-                android:backgroundTint="#FFFFB74D" />
+                android:backgroundTint="#FF81C784"
+                android:textColor="#FFFFFF" />
 
             <Button
                 android:id="@+id/btn_sleep"
@@ -457,15 +311,196 @@
                 android:layout_height="wrap_content"
                 android:text="Сон"
                 android:layout_marginBottom="12dp"
-                android:backgroundTint="#FF64B5F6" />
+                android:backgroundTint="#FF64B5F6"
+                android:textColor="#FFFFFF" />
 
             <Button
-                android:id="@+id/btn_lock"
+                android:id="@+id/btn_reboot"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Блокировка"
-                android:backgroundTint="#FF81C784" />
+                android:text="Перезагрузка"
+                android:layout_marginBottom="12dp"
+                android:backgroundTint="#FFFFB74D"
+                android:textColor="#FFFFFF" />
+
+            <Button
+                android:id="@+id/btn_power_off"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Выключение"
+                android:backgroundTint="#FFE57373"
+                android:textColor="#FFFFFF" />
         </LinearLayout>
     </ScrollView>
+
+    <!-- Вкладка: Настройки -->
+    <ScrollView
+        android:id="@+id/layout_connection"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:visibility="gone"
+        android:background="#121212"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toTopOf="@id/tabLayout">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Настройки подключения"
+                android:textSize="20sp"
+                android:textColor="#FFFFFF"
+                android:textStyle="bold"
+                android:layout_marginBottom="24dp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Адрес сервера"
+                android:textColor="#888888"
+                android:textSize="12sp"
+                android:layout_marginBottom="8dp" />
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                app:hintTextColor="#888888"
+                app:boxStrokeColor="#888888"
+                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/et_server_ip"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="IP-адрес ПК"
+                    android:textColor="#FFFFFF"
+                    android:textColorHint="#555555"
+                    android:inputType="text" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="24dp"
+                app:hintTextColor="#888888"
+                app:boxStrokeColor="#888888"
+                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/et_server_port"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="Порт"
+                    android:textColor="#FFFFFF"
+                    android:textColorHint="#555555"
+                    android:inputType="number" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Параметры включения ПК (Wake-on-LAN)"
+                android:textColor="#888888"
+                android:textSize="12sp"
+                android:layout_marginBottom="8dp" />
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                app:hintTextColor="#888888"
+                app:boxStrokeColor="#888888"
+                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/et_mac_address"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="MAC-адрес"
+                    android:textColor="#FFFFFF"
+                    android:textColorHint="#555555"
+                    android:inputType="text" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <com.google.android.material.textfield.TextInputLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="24dp"
+                app:hintTextColor="#888888"
+                app:boxStrokeColor="#888888"
+                style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/et_broadcast_ip"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="Broadcast IP"
+                    android:textColor="#FFFFFF"
+                    android:textColorHint="#555555"
+                    android:inputType="text" />
+            </com.google.android.material.textfield.TextInputLayout>
+
+            <Button
+                android:id="@+id/btn_connect"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Подключиться"
+                android:layout_marginBottom="8dp" />
+
+            <Button
+                android:id="@+id/btn_auto_discover"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Автопоиск"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:textColor="#FFFFFF"
+                android:layout_marginBottom="24dp" />
+
+            <TextView
+                android:id="@+id/tv_connection_status"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Статус: Не подключен"
+                android:textColor="#FFCC0000"
+                android:textSize="16sp"
+                android:textAlignment="center" />
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- Нижняя панель вкладок -->
+    <com.google.android.material.tabs.TabLayout
+        android:id="@+id/tabLayout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#1A1A1A"
+        app:tabMaxWidth="0dp"
+        app:tabGravity="fill"
+        app:tabMode="fixed"
+        app:tabTextColor="#888888"
+        app:tabSelectedTextColor="#FFFFFF"
+        app:tabIndicatorColor="#FFFFFF"
+        app:layout_constraintBottom_toBottomOf="parent">
+
+        <com.google.android.material.tabs.TabItem
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Управление" />
+
+        <com.google.android.material.tabs.TabItem
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Питание" />
+
+        <com.google.android.material.tabs.TabItem
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Настройки" />
+    </com.google.android.material.tabs.TabLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

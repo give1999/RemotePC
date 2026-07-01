@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
+import android.util.Log
 import android.graphics.BitmapFactory
 import android.os.Bundle
 import android.text.Editable
@@ -57,9 +58,142 @@ class MainActivity : AppCompatActivity() {
     private var virtualX: Float = 0.5f
     private var virtualY: Float = 0.5f
 
+    private var isConnected = false
+    private var isConnecting = false
+    private lateinit var tvConnectionStatus: TextView
+    private lateinit var tabLayout: TabLayout
+
+    private val autoConnectHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val autoConnectRunnable = object : Runnable {
+        override fun run() {
+            if (!isConnected && !isConnecting) {
+                val ip = settingsManager.serverIp
+                val port = settingsManager.serverPort
+                if (ip.isNotEmpty()) {
+                    android.util.Log.i("MainActivity", "Auto-connecting to $ip:$port...")
+                    connectToServer(ip, port)
+                } else {
+                    android.util.Log.i("MainActivity", "No saved IP, starting auto-discovery...")
+                    startSilentAutoDiscover()
+                }
+            }
+            autoConnectHandler.postDelayed(this, 3000)
+        }
+    }
+
+    private fun startSilentAutoDiscover() {
+        if (isConnecting || isConnected) return
+        isConnecting = true
+        ServerDiscoverer.discover(this, settingsManager.serverIp) { foundIp ->
+            isConnecting = false
+            if (foundIp != null) {
+                settingsManager.serverIp = foundIp
+                runOnUiThread {
+                    findViewById<TextInputEditText>(R.id.et_server_ip)?.setText(foundIp)
+                    connectToServer(foundIp, settingsManager.serverPort)
+                }
+            }
+        }
+    }
+
     private fun sendCommand(command: Any) {
         val json = gson.toJson(command)
         webSocket?.send(json)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        autoConnectHandler.post(autoConnectRunnable)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        autoConnectHandler.removeCallbacks(autoConnectRunnable)
+    }
+
+    private fun connectToServer(ip: String, port: Int) {
+        if (isConnected) return
+        
+        runOnUiThread {
+            tvConnectionStatus.text = "Статус: Подключение..."
+            tvConnectionStatus.setTextColor(android.graphics.Color.YELLOW)
+        }
+
+        webSocket?.close(1000, "Новое подключение")
+        webSocket = null
+
+        val request = Request.Builder().url("ws://$ip:$port").build()
+        webSocket = okHttpClient.newWebSocket(request, object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: okhttp3.Response) {
+                runOnUiThread {
+                    isConnected = true
+                    isConnecting = false
+                    tvConnectionStatus.text = "Статус: Подключен"
+                    tvConnectionStatus.setTextColor(android.graphics.Color.GREEN)
+                    Toast.makeText(this@MainActivity, "Подключение установлено", Toast.LENGTH_SHORT).show()
+                    tabLayout.getTabAt(0)?.select()
+                }
+            }
+
+            override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+                val byteArray = bytes.toByteArray()
+                val bitmap = BitmapFactory.decodeByteArray(byteArray, 0, byteArray.size)
+                if (bitmap != null) {
+                    runOnUiThread {
+                        ivScreenStream.setImageBitmap(bitmap)
+                    }
+                }
+            }
+
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                runOnUiThread {
+                    try {
+                        val json = org.json.JSONObject(text)
+                        if (json.optString("type") == "config") {
+                            val mac = json.optString("mac")
+                            val broadcast = json.optString("broadcast")
+                            if (mac.isNotEmpty()) {
+                                settingsManager.macAddress = mac
+                                findViewById<TextInputEditText>(R.id.et_mac_address)?.setText(mac)
+                            }
+                            if (broadcast.isNotEmpty()) {
+                                settingsManager.broadcastIp = broadcast
+                                findViewById<TextInputEditText>(R.id.et_broadcast_ip)?.setText(broadcast)
+                            }
+                        }
+                    } catch (e: Exception) {
+                        android.util.Log.e("MainActivity", "Failed to parse config packet: $text", e)
+                    }
+                }
+            }
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: okhttp3.Response?) {
+                runOnUiThread {
+                    isConnected = false
+                    isConnecting = false
+                    tvConnectionStatus.text = "Статус: Не подключен"
+                    tvConnectionStatus.setTextColor(android.graphics.Color.RED)
+                }
+            }
+
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+                runOnUiThread {
+                    isConnected = false
+                    isConnecting = false
+                    tvConnectionStatus.text = "Статус: Подключение закрыто"
+                    tvConnectionStatus.setTextColor(android.graphics.Color.RED)
+                }
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                runOnUiThread {
+                    isConnected = false
+                    isConnecting = false
+                    tvConnectionStatus.text = "Статус: Не подключен"
+                    tvConnectionStatus.setTextColor(android.graphics.Color.RED)
+                }
+            }
+        })
     }
 
     @SuppressLint("ClickableViewAccessibility", "DefaultLocale")
@@ -119,8 +253,7 @@ class MainActivity : AppCompatActivity() {
         spWindowsScaleSidebar.onItemSelectedListener = spinnerListener
 
         // Элементы вкладок и контейнеров
-        val tabLayout = findViewById<TabLayout>(R.id.tabLayout)
-        val layoutWol = findViewById<View>(R.id.layout_wol)
+        tabLayout = findViewById<TabLayout>(R.id.tabLayout)
         val layoutConnection = findViewById<View>(R.id.layout_connection)
         val layoutControl = findViewById<View>(R.id.layout_control)
         val layoutPower = findViewById<View>(R.id.layout_power)
@@ -128,62 +261,34 @@ class MainActivity : AppCompatActivity() {
         // Переключение вкладок
         tabLayout.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab?) {
-                layoutWol.visibility = View.GONE
                 layoutConnection.visibility = View.GONE
                 layoutControl.visibility = View.GONE
                 layoutPower.visibility = View.GONE
 
                 when (tab?.position) {
-                    0 -> layoutWol.visibility = View.VISIBLE
-                    1 -> layoutConnection.visibility = View.VISIBLE
-                    2 -> layoutControl.visibility = View.VISIBLE
-                    3 -> layoutPower.visibility = View.VISIBLE
+                    0 -> layoutControl.visibility = View.VISIBLE
+                    1 -> layoutPower.visibility = View.VISIBLE
+                    2 -> layoutConnection.visibility = View.VISIBLE
                 }
             }
             override fun onTabUnselected(tab: TabLayout.Tab?) {}
             override fun onTabReselected(tab: TabLayout.Tab?) {}
         })
 
-        // --- Вкладка 1: Wake-on-LAN ---
-        val etMacAddress = findViewById<TextInputEditText>(R.id.et_mac_address)
-        val etBroadcastIp = findViewById<TextInputEditText>(R.id.et_broadcast_ip)
-        val btnWakePc = findViewById<Button>(R.id.btn_wake_pc)
-
-        // Загрузка сохраненных настроек WOL
-        etMacAddress.setText(settingsManager.macAddress)
-        etBroadcastIp.setText(settingsManager.broadcastIp)
-
-        btnWakePc.setOnClickListener {
-            val mac = etMacAddress.text.toString().trim()
-            val broadcastIp = etBroadcastIp.text.toString().trim()
-
-            if (mac.isEmpty() || broadcastIp.isEmpty()) {
-                Toast.makeText(this, "Заполните MAC-адрес и Broadcast IP", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-
-            settingsManager.macAddress = mac
-            settingsManager.broadcastIp = broadcastIp
-
-            WolManager.sendMagicPacket(mac, broadcastIp, settingsManager.serverIp) { success, error ->
-                if (success) {
-                    Toast.makeText(this, "Magic Packet успешно отправлен", Toast.LENGTH_SHORT).show()
-                } else {
-                    Toast.makeText(this, "Ошибка отправки: $error", Toast.LENGTH_LONG).show()
-                }
-            }
-        }
-
-        // --- Вкладка 2: Подключение ---
+        // --- Вкладка: Настройки ---
         val etServerIp = findViewById<TextInputEditText>(R.id.et_server_ip)
         val etServerPort = findViewById<TextInputEditText>(R.id.et_server_port)
+        val etMacAddress = findViewById<TextInputEditText>(R.id.et_mac_address)
+        val etBroadcastIp = findViewById<TextInputEditText>(R.id.et_broadcast_ip)
         val btnConnect = findViewById<Button>(R.id.btn_connect)
         val btnAutoDiscover = findViewById<Button>(R.id.btn_auto_discover)
-        val tvConnectionStatus = findViewById<TextView>(R.id.tv_connection_status)
+        tvConnectionStatus = findViewById<TextView>(R.id.tv_connection_status)
 
-        // Загрузка сохраненных настроек сервера
+        // Загрузка сохраненных настроек
         etServerIp.setText(settingsManager.serverIp)
         etServerPort.setText(settingsManager.serverPort.toString())
+        etMacAddress.setText(settingsManager.macAddress)
+        etBroadcastIp.setText(settingsManager.broadcastIp)
 
         btnConnect.setOnClickListener {
             val ip = etServerIp.text.toString().trim()
@@ -198,70 +303,12 @@ class MainActivity : AppCompatActivity() {
             settingsManager.serverIp = ip
             settingsManager.serverPort = port
 
-            tvConnectionStatus.text = "Статус: Подключение..."
-
-            webSocket?.close(1000, "Новое подключение")
-            webSocket = null
-
-            val request = Request.Builder().url("ws://$ip:$port").build()
-            webSocket = okHttpClient.newWebSocket(request, object : WebSocketListener() {
-                override fun onOpen(webSocket: WebSocket, response: okhttp3.Response) {
-                    runOnUiThread {
-                        tvConnectionStatus.text = "Статус: Подключен"
-                        Toast.makeText(this@MainActivity, "Подключение установлено", Toast.LENGTH_SHORT).show()
-                        tabLayout.getTabAt(2)?.select()
-                    }
-                }
-
-                override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
-                    val byteArray = bytes.toByteArray()
-                    val bitmap = BitmapFactory.decodeByteArray(byteArray, 0, byteArray.size)
-                    if (bitmap != null) {
-                        runOnUiThread {
-                            ivScreenStream.setImageBitmap(bitmap)
-                        }
-                    }
-                }
-
-                override fun onMessage(webSocket: WebSocket, text: String) {
-                    runOnUiThread {
-                        try {
-                            val json = org.json.JSONObject(text)
-                            if (json.optString("type") == "config") {
-                                val mac = json.optString("mac")
-                                val broadcast = json.optString("broadcast")
-                                if (mac.isNotEmpty()) {
-                                    settingsManager.macAddress = mac
-                                    etMacAddress.setText(mac)
-                                }
-                                if (broadcast.isNotEmpty()) {
-                                    settingsManager.broadcastIp = broadcast
-                                    etBroadcastIp.setText(broadcast)
-                                }
-                            }
-                        } catch (e: Exception) {
-                            android.util.Log.e("MainActivity", "Failed to parse config packet: $text", e)
-                        }
-                    }
-                }
-
-                override fun onFailure(webSocket: WebSocket, t: Throwable, response: okhttp3.Response?) {
-                    runOnUiThread {
-                        tvConnectionStatus.text = "Статус: Ошибка подключения"
-                        Toast.makeText(this@MainActivity, "Ошибка: ${t.localizedMessage}", Toast.LENGTH_LONG).show()
-                    }
-                }
-
-                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                    runOnUiThread {
-                        tvConnectionStatus.text = "Статус: Отключен"
-                    }
-                }
-            })
+            connectToServer(ip, port)
         }
 
         btnAutoDiscover.setOnClickListener {
             tvConnectionStatus.text = "Статус: Автопоиск сервера..."
+            tvConnectionStatus.setTextColor(android.graphics.Color.YELLOW)
             btnAutoDiscover.isEnabled = false
 
             ServerDiscoverer.discover(this, settingsManager.serverIp) { foundIp ->
@@ -270,9 +317,11 @@ class MainActivity : AppCompatActivity() {
                     etServerIp.setText(foundIp)
                     settingsManager.serverIp = foundIp
                     tvConnectionStatus.text = "Статус: Сервер найден ($foundIp). Подключение..."
-                    btnConnect.performClick()
+                    tvConnectionStatus.setTextColor(android.graphics.Color.GREEN)
+                    connectToServer(foundIp, settingsManager.serverPort)
                 } else {
                     tvConnectionStatus.text = "Статус: Сервер не найден"
+                    tvConnectionStatus.setTextColor(android.graphics.Color.RED)
                     Toast.makeText(this, "Сервер не найден в локальной сети", Toast.LENGTH_LONG).show()
                 }
             }
@@ -632,7 +681,6 @@ class MainActivity : AppCompatActivity() {
             ivScreenStream.layoutParams = params
 
             // Fullscreen / Immersive mode for landscape
-            supportActionBar?.hide()
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
                 window.insetsController?.let { controller ->
                     controller.hide(android.view.WindowInsets.Type.statusBars() or android.view.WindowInsets.Type.navigationBars())
@@ -662,7 +710,6 @@ class MainActivity : AppCompatActivity() {
             ivScreenStream.layoutParams = params
 
             // Restore bars for portrait
-            supportActionBar?.show()
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
                 window.insetsController?.show(android.view.WindowInsets.Type.statusBars() or android.view.WindowInsets.Type.navigationBars())
             } else {
