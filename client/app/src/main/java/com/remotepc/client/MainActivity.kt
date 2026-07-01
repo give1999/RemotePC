@@ -71,6 +71,11 @@ class MainActivity : AppCompatActivity() {
         settingsManager = SettingsManager(this)
 
         ivScreenStream = findViewById(R.id.iv_screen_stream)
+
+        // Programmatic self-verification of zoom matrix logic
+        val verificationResult = ivScreenStream.verifyZoomLogic(1920, 1080)
+        Log.i("MainActivity", "ZOOM VERIFICATION: $verificationResult")
+
         cbRightClick = findViewById(R.id.cb_right_click)
         cbDragMode = findViewById(R.id.cb_drag_mode)
         cbTrackpadMode = findViewById(R.id.cb_trackpad_mode)

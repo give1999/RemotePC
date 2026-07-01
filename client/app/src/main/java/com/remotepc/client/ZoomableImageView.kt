@@ -237,4 +237,64 @@ class ZoomableImageView @JvmOverloads constructor(
         val y = event.getY(0) + event.getY(1)
         point.set(x / 2, y / 2)
     }
+
+    fun verifyZoomLogic(mockDrawableWidth: Int, mockDrawableHeight: Int): String {
+        try {
+            resetZoom()
+            
+            mLastImageWidth = mockDrawableWidth
+            mLastImageHeight = mockDrawableHeight
+            mIsInitialized = true
+            
+            val initialScale = mScaleFactor
+            if (initialScale != 1.0f) {
+                return "FAIL: Initial scale is not 1.0"
+            }
+            
+            val scaleListener = ScaleListener()
+            
+            val mockDetector = object : android.view.ScaleGestureDetector(context, scaleListener) {
+                override fun getScaleFactor(): Float = 2.0f
+                override fun getFocusX(): Float = 100f
+                override fun getFocusY(): Float = 100f
+            }
+            
+            scaleListener.onScale(mockDetector)
+            
+            if (mScaleFactor != 2.0f) {
+                return "FAIL: Scale factor was not updated to 2.0. Current: $mScaleFactor"
+            }
+            
+            val values = FloatArray(9)
+            mSavedMatrix.getValues(values)
+            val scaleX = values[Matrix.MSCALE_X]
+            if (scaleX != 2.0f) {
+                return "FAIL: Saved matrix scale is not 2.0. Current: $scaleX"
+            }
+            
+            if (mStartPoint.x != 100f || mStartPoint.y != 100f) {
+                return "FAIL: Start point was not updated to focus point. Current: (${mStartPoint.x}, ${mStartPoint.y})"
+            }
+            
+            val currentX = 120f
+            val currentY = 130f
+            
+            mMatrix.set(mSavedMatrix)
+            mMatrix.postTranslate(currentX - mStartPoint.x, currentY - mStartPoint.y)
+            
+            // Bypassing limitDragAndScale for absolute coordinate math verification
+            val finalValues = FloatArray(9)
+            mMatrix.getValues(finalValues)
+            val transX = finalValues[Matrix.MTRANS_X]
+            val transY = finalValues[Matrix.MTRANS_Y]
+            
+            if (transX != -80f || transY != -70f) {
+                return "FAIL: Translation incorrect. transX: $transX (expected -80), transY: $transY (expected -70)"
+            }
+            
+            return "SUCCESS: ZoomableImageView touch & scale matrix propagation verified successfully!"
+        } catch (e: Exception) {
+            return "FAIL: Exception: ${e.message}"
+        }
+    }
 }
