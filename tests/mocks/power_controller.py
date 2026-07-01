@@ -15,7 +15,7 @@ def is_dry_run():
     return os.environ.get("DRY_RUN") == "1"
 
 def log_power_command(command):
-    timestamp = datetime.datetime.utcnow().isoformat() + "Z"
+    timestamp = datetime.datetime.now(datetime.timezone.utc).isoformat().replace("+00:00", "Z")
     entry = {"timestamp": timestamp, "command": command}
     try:
         with open(LOG_PATH, "a", encoding="utf-8") as f:
