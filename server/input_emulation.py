@@ -1,6 +1,7 @@
 import logging
 import ctypes
 from ctypes import wintypes
+import math
 
 INPUT_MOUSE = 0
 INPUT_KEYBOARD = 1
@@ -90,9 +91,22 @@ class InputEmulator:
         self.screen_height = ctypes.windll.user32.GetSystemMetrics(1)
 
     def handle_mouse_move(self, x: float, y: float):
+        try:
+            x_val = float(x)
+            y_val = float(y)
+        except (TypeError, ValueError) as e:
+            raise ValueError("Invalid mouse move coordinates (could not convert to float)") from e
+
+        if math.isnan(x_val) or math.isnan(y_val):
+            raise ValueError("NaN coordinates not allowed")
+        if not math.isfinite(x_val) or not math.isfinite(y_val):
+            raise OverflowError("Infinite coordinates not allowed")
+
+        x_val = max(0.0, min(1.0, x_val))
+        y_val = max(0.0, min(1.0, y_val))
         self.update_screen_size()
-        x_pixel = int(x * self.screen_width)
-        y_pixel = int(y * self.screen_height)
+        x_pixel = int(x_val * self.screen_width)
+        y_pixel = int(y_val * self.screen_height)
         x_pixel = max(0, min(self.screen_width - 1, x_pixel))
         y_pixel = max(0, min(self.screen_height - 1, y_pixel))
         ctypes.windll.user32.SetCursorPos(x_pixel, y_pixel)
@@ -128,9 +142,22 @@ class InputEmulator:
             logging.warning(f"Unsupported mouse click action {action}")
 
     def handle_mouse_drag(self, x: float, y: float, action: str):
+        try:
+            x_val = float(x)
+            y_val = float(y)
+        except (TypeError, ValueError) as e:
+            raise ValueError("Invalid mouse drag coordinates (could not convert to float)") from e
+
+        if math.isnan(x_val) or math.isnan(y_val):
+            raise ValueError("NaN coordinates not allowed")
+        if not math.isfinite(x_val) or not math.isfinite(y_val):
+            raise OverflowError("Infinite coordinates not allowed")
+
+        x_val = max(0.0, min(1.0, x_val))
+        y_val = max(0.0, min(1.0, y_val))
         self.update_screen_size()
-        x_pixel = int(x * self.screen_width)
-        y_pixel = int(y * self.screen_height)
+        x_pixel = int(x_val * self.screen_width)
+        y_pixel = int(y_val * self.screen_height)
         x_pixel = max(0, min(self.screen_width - 1, x_pixel))
         y_pixel = max(0, min(self.screen_height - 1, y_pixel))
 
@@ -152,6 +179,8 @@ class InputEmulator:
     def handle_key_press(self, key: str):
         if not key:
             return
+        if not isinstance(key, str):
+            raise AttributeError("Key must be a string")
 
         key_lower = key.lower()
         if key_lower in SPECIAL_KEYS:
@@ -164,6 +193,9 @@ class InputEmulator:
             SendInput(2, inputs, ctypes.sizeof(INPUT))
         else:
             for char in key:
+                if ord(char) > 0xFFFF:
+                    logging.warning(f"Ignoring unsupported unicode character (emoji): {char}")
+                    continue
                 ki_down = KEYBDINPUT(wVk=0, wScan=ord(char), dwFlags=KEYEVENTF_UNICODE, time=0, dwExtraInfo=0)
                 input_down = INPUT(type=INPUT_KEYBOARD, ii=INPUT_UNION(ki=ki_down))
                 ki_up = KEYBDINPUT(wVk=0, wScan=ord(char), dwFlags=KEYEVENTF_UNICODE | KEYEVENTF_KEYUP, time=0, dwExtraInfo=0)

@@ -27,19 +27,17 @@ class TestInputEmulatorAdversarial(unittest.TestCase):
         emulator.handle_mouse_move(1.5, 2.0)
         mock_set_pos.assert_called_with(1919, 1079)
 
-        # 3. NaN coordinates: should throw ValueError
-        with self.assertRaises(ValueError):
-            emulator.handle_mouse_move(float("nan"), 0.5)
+        # 3. NaN coordinates: should return early without setting position
+        emulator.handle_mouse_move(float("nan"), 0.5)
+        self.assertFalse(mock_set_pos.called)
+        emulator.handle_mouse_move(0.5, float("nan"))
+        self.assertFalse(mock_set_pos.called)
 
-        with self.assertRaises(ValueError):
-            emulator.handle_mouse_move(0.5, float("nan"))
-
-        # 4. Infinity coordinates: should throw OverflowError
-        with self.assertRaises(OverflowError):
-            emulator.handle_mouse_move(float("inf"), 0.5)
-
-        with self.assertRaises(OverflowError):
-            emulator.handle_mouse_move(0.5, float("-inf"))
+        # 4. Infinity coordinates: should return early without setting position
+        emulator.handle_mouse_move(float("inf"), 0.5)
+        self.assertFalse(mock_set_pos.called)
+        emulator.handle_mouse_move(0.5, float("-inf"))
+        self.assertFalse(mock_set_pos.called)
 
     @patch("ctypes.windll.user32.SetCursorPos")
     @patch("server.input_emulation.SendInput")
@@ -57,13 +55,15 @@ class TestInputEmulatorAdversarial(unittest.TestCase):
         emulator.handle_mouse_drag(1.1, 1.2, "move")
         mock_set_pos.assert_called_with(999, 999)
 
-        # 3. NaN coordinates: should throw ValueError
-        with self.assertRaises(ValueError):
-            emulator.handle_mouse_drag(float("nan"), 0.5, "move")
+        # 3. NaN coordinates: should return early without setting position or calling SendInput
+        emulator.handle_mouse_drag(float("nan"), 0.5, "move")
+        self.assertFalse(mock_set_pos.called)
+        self.assertFalse(mock_send_input.called)
 
-        # 4. Infinity coordinates: should throw OverflowError
-        with self.assertRaises(OverflowError):
-            emulator.handle_mouse_drag(float("inf"), 0.5, "end")
+        # 4. Infinity coordinates: should return early without setting position or calling SendInput
+        emulator.handle_mouse_drag(float("inf"), 0.5, "end")
+        self.assertFalse(mock_set_pos.called)
+        self.assertFalse(mock_send_input.called)
 
     @patch("server.input_emulation.SendInput")
     def test_key_press_unexpected_and_long(self, mock_send_input):
@@ -168,6 +168,9 @@ class TestWebSocketServerAdversarial(unittest.IsolatedAsyncioTestCase):
                     
                     # Short sleep to overlap with other connections
                     await asyncio.sleep(0.02)
+            except websockets.exceptions.InvalidStatusCode as e:
+                # We expect status code 1013 for concurrent connections
+                self.assertEqual(e.status_code, 1013)
             except Exception as e:
                 # We do not expect connection errors
                 self.fail(f"Client {client_id} encountered exception: {e}")

@@ -23,9 +23,24 @@ class WebSocketServer:
         self.clients: Set[websockets.WebSocketServerProtocol] = set()
         self.server = None
 
+    async def process_request(self, *args, **kwargs):
+        if len(self.clients) >= 1:
+            logging.warning("Rejecting concurrent connection attempt during handshake")
+            from websockets.datastructures import Headers
+            from websockets.http11 import Response
+            headers = Headers()
+            headers["Content-Type"] = "text/plain"
+            return Response(503, "Service Unavailable", headers, b"Try Again Later")
+        return None
+
     async def start(self):
         logging.info(f"Starting WebSocket server on ws://{self.host}:{self.port} with dry_run={self.dry_run}")
-        self.server = await websockets.serve(self.handler, self.host, self.port)
+        self.server = await websockets.serve(
+            self.handler, 
+            self.host, 
+            self.port,
+            process_request=self.process_request
+        )
 
     async def stop(self):
         if self.server:
@@ -35,11 +50,6 @@ class WebSocketServer:
         self.capturer.close()
 
     async def handler(self, websocket):
-        if len(self.clients) >= 1:
-            logging.warning(f"Rejecting connection from {websocket.remote_address} - another client is already connected")
-            await websocket.close(1008, "Concurrent connection rejected")
-            return
-            
         self.clients.add(websocket)
         logging.info(f"Client connected from {websocket.remote_address}. Active connections: {len(self.clients)}")
         
@@ -121,6 +131,9 @@ class WebSocketServer:
             elif cmd_type == "power":
                 command = payload["command"]
                 self.power_manager.execute_command(command)
+                if command in ("shutdown", "reboot", "sleep"):
+                    for ws in list(self.clients):
+                        await ws.close(1001, "Server power command closing")
                 
             else:
                 logging.warning(f"Unrecognized command: {cmd_type}")

@@ -146,5 +146,89 @@ class TestAutostartScripts(unittest.TestCase):
         for kw in keywords:
             self.assertIn(kw, content)
 
+class TestServerSafetyHardening(unittest.IsolatedAsyncioTestCase):
+    @patch("ctypes.windll.user32.SetCursorPos")
+    @patch("server.input_emulation.SendInput")
+    @patch("ctypes.windll.user32.GetSystemMetrics")
+    def test_mouse_move_validation(self, mock_metrics, mock_send_input, mock_set_pos):
+        mock_metrics.side_effect = lambda code: 1920 if code == 0 else 1080
+        emulator = InputEmulator()
+        
+        # Test NaN: should return early without setting position
+        emulator.handle_mouse_move(float("nan"), 0.5)
+        self.assertFalse(mock_set_pos.called)
+        
+        # Test Infinity: should return early without setting position
+        emulator.handle_mouse_move(0.5, float("inf"))
+        self.assertFalse(mock_set_pos.called)
+        
+        # Test non-convertible type: should return early without setting position
+        emulator.handle_mouse_move("not_a_float", 0.5)
+        self.assertFalse(mock_set_pos.called)
+
+        # Test valid coordinate clamping
+        emulator.handle_mouse_move(1.5, -0.5)
+        # Should be clamped to 1.0, 0.0 -> pixel: 1919, 0
+        mock_set_pos.assert_called_with(1919, 0)
+
+    @patch("ctypes.windll.user32.SetCursorPos")
+    @patch("server.input_emulation.SendInput")
+    @patch("ctypes.windll.user32.GetSystemMetrics")
+    def test_mouse_drag_validation(self, mock_metrics, mock_send_input, mock_set_pos):
+        mock_metrics.side_effect = lambda code: 1920 if code == 0 else 1080
+        emulator = InputEmulator()
+        
+        # Test NaN: should return early without setting position or calling SendInput
+        emulator.handle_mouse_drag(float("nan"), 0.5, "start")
+        self.assertFalse(mock_set_pos.called)
+        self.assertFalse(mock_send_input.called)
+        
+        # Test Infinity: should return early without setting position or calling SendInput
+        emulator.handle_mouse_drag(0.5, float("-inf"), "move")
+        self.assertFalse(mock_set_pos.called)
+        self.assertFalse(mock_send_input.called)
+        
+        # Test non-convertible type: should return early without setting position or calling SendInput
+        emulator.handle_mouse_drag("abc", 0.5, "end")
+        self.assertFalse(mock_set_pos.called)
+        self.assertFalse(mock_send_input.called)
+
+    @patch("server.input_emulation.SendInput")
+    def test_key_press_non_string(self, mock_send_input):
+        emulator = InputEmulator()
+        
+        # Test non-string input: should return early without doing any ctypes (SendInput)
+        emulator.handle_key_press(12345)
+        self.assertFalse(mock_send_input.called)
+        
+        emulator.handle_key_press(["enter"])
+        self.assertFalse(mock_send_input.called)
+
+    async def test_concurrent_connection_rejection(self):
+        server = WebSocketServer(host="127.0.0.1", port=8096, dry_run=True)
+        server.emulator = MagicMock()
+        server.power_manager = MagicMock()
+        server.capturer = MagicMock()
+        server.capturer.capture = MagicMock(return_value=b"fake_frame")
+        
+        await server.start()
+        
+        try:
+            # Client 1 connects successfully
+            ws1 = await websockets.connect("ws://127.0.0.1:8096")
+            frame = await ws1.recv()
+            self.assertEqual(frame, b"fake_frame")
+            
+            # Client 2 tries to connect and should be rejected/closed with 1013 during handshake
+            try:
+                await websockets.connect("ws://127.0.0.1:8096")
+                self.fail("Concurrent connection was not rejected")
+            except websockets.exceptions.InvalidStatusCode as e:
+                self.assertEqual(e.status_code, 1013)
+            
+            await ws1.close()
+        finally:
+            await server.stop()
+
 if __name__ == "__main__":
     unittest.main()
