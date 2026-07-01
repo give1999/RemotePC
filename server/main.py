@@ -1,0 +1,89 @@
+import argparse
+import asyncio
+import logging
+import sys
+
+from .ws_server import WebSocketServer
+
+def parse_arguments():
+    parser = argparse.ArgumentParser(description="RemotePC Windows Server")
+    parser.add_argument(
+        "--host",
+        type=str,
+        default="0.0.0.0",
+        help="Host address to bind the WebSocket server to, default is 0.0.0.0"
+    )
+    parser.add_argument(
+        "--port",
+        type=int,
+        default=8082,
+        help="Port to run the WebSocket server on, default is 8082"
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        default=False,
+        help="Mock power operations including shutdown, reboot, sleep, lock without executing them"
+    )
+    parser.add_argument(
+        "--fps",
+        type=int,
+        default=20,
+        help="Target frame rate for screen streaming, default is 20"
+    )
+    parser.add_argument(
+        "--quality",
+        type=int,
+        default=70,
+        help="JPEG quality for screen compression from 1 to 100, default is 70"
+    )
+    parser.add_argument(
+        "--debug",
+        action="store_true",
+        default=False,
+        help="Enable detailed debug logging"
+    )
+    return parser.parse_args()
+
+async def run_server(server):
+    await server.start()
+    try:
+        await asyncio.Future()
+    finally:
+        await server.stop()
+
+def main():
+    args = parse_arguments()
+
+    log_level = logging.DEBUG if args.debug else logging.INFO
+    logging.basicConfig(
+        level=log_level,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+        handlers=[
+            logging.StreamHandler(sys.stdout)
+        ]
+    )
+
+    logging.info("Starting RemotePC Windows Server Application")
+    logging.info(f"Arguments parsed: host={args.host}, port={args.port}, dry_run={args.dry_run}, fps={args.fps}, quality={args.quality}")
+
+    server = WebSocketServer(
+        host=args.host,
+        port=args.port,
+        dry_run=args.dry_run,
+        fps=args.fps,
+        quality=args.quality
+    )
+
+    try:
+        asyncio.run(run_server(server))
+    except KeyboardInterrupt:
+        logging.info("Server shutdown initiated via KeyboardInterrupt")
+    except Exception as e:
+        logging.critical(f"Server encountered a critical error: {e}", exc_info=True)
+        sys.exit(1)
+
+    logging.info("RemotePC Windows Server terminated gracefully")
+
+if __name__ == "__main__":
+    main()
