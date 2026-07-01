@@ -33,6 +33,7 @@ class ZoomableImageView @JvmOverloads constructor(
 
     private val mMatrixValues = FloatArray(9)
     private var mIsInitialized = false
+    private var mWasZooming = false
     private var mLastImageWidth = 0
     private var mLastImageHeight = 0
 
@@ -52,6 +53,8 @@ class ZoomableImageView @JvmOverloads constructor(
                 mMatrix.postScale(scale, scale, detector.focusX, detector.focusY)
                 limitDragAndScale()
                 imageMatrix = mMatrix
+                mSavedMatrix.set(mMatrix)
+                mStartPoint.set(detector.focusX, detector.focusY)
             }
             return true
         }
@@ -159,13 +162,14 @@ class ZoomableImageView @JvmOverloads constructor(
         val action = event.action and MotionEvent.ACTION_MASK
 
         if (event.pointerCount >= 2) {
-            // Multitouch: zoom and pan
+            mWasZooming = true
             when (action) {
                 MotionEvent.ACTION_POINTER_DOWN -> {
                     mOldDist = spacing(event)
                     if (mOldDist > 10f) {
                         mSavedMatrix.set(mMatrix)
                         midPoint(mMidPoint, event)
+                        mStartPoint.set(mMidPoint.x, mMidPoint.y)
                         mState = State.ZOOM
                     }
                 }
@@ -173,12 +177,10 @@ class ZoomableImageView @JvmOverloads constructor(
                     if (mState == State.ZOOM) {
                         val currentX = (event.getX(0) + event.getX(1)) / 2
                         val currentY = (event.getY(0) + event.getY(1)) / 2
-                        if (mStartPoint.x != 0f && mStartPoint.y != 0f) {
-                            mMatrix.set(mSavedMatrix)
-                            mMatrix.postTranslate(currentX - mStartPoint.x, currentY - mStartPoint.y)
-                            limitDragAndScale()
-                            imageMatrix = mMatrix
-                        }
+                        mMatrix.set(mSavedMatrix)
+                        mMatrix.postTranslate(currentX - mStartPoint.x, currentY - mStartPoint.y)
+                        limitDragAndScale()
+                        imageMatrix = mMatrix
                     }
                 }
                 MotionEvent.ACTION_POINTER_UP -> {
@@ -187,7 +189,16 @@ class ZoomableImageView @JvmOverloads constructor(
             }
         } else {
             // Single touch: click/drag action
-            if (event.pointerCount == 1) {
+            if (action == MotionEvent.ACTION_UP) {
+                val wasZoomingBefore = mWasZooming
+                mWasZooming = false
+                mState = State.NONE
+                if (wasZoomingBefore) {
+                    return true
+                }
+            }
+
+            if (!mWasZooming && event.pointerCount == 1) {
                 // Map the touch point back to the image coordinates using the inverse matrix
                 val invMatrix = Matrix()
                 mMatrix.invert(invMatrix)
@@ -210,13 +221,6 @@ class ZoomableImageView @JvmOverloads constructor(
                 onSingleTapOrDragListener?.onTouch(this, mappedEvent)
                 mappedEvent.recycle()
             }
-        }
-
-        // Keep track of the center point between fingers for panning
-        if (event.pointerCount >= 2 && action == MotionEvent.ACTION_POINTER_DOWN) {
-            mStartPoint.x = (event.getX(0) + event.getX(1)) / 2
-            mStartPoint.y = (event.getY(0) + event.getY(1)) / 2
-            mSavedMatrix.set(mMatrix)
         }
 
         return true

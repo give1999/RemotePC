@@ -13,6 +13,7 @@ object WolManager {
     fun sendMagicPacket(
         macAddress: String,
         broadcastIp: String,
+        serverIp: String? = null,
         port: Int = 9,
         callback: (Boolean, String?) -> Unit
     ) {
@@ -38,14 +39,27 @@ object WolManager {
                     System.arraycopy(macBytes, 0, bytes, i * 6, macBytes.size)
                 }
 
-                val address = InetAddress.getByName(broadcastIp)
+                val destinations = mutableSetOf<String>()
+                destinations.add(broadcastIp)
+                destinations.add("255.255.255.255")
+                if (!serverIp.isNullOrEmpty()) {
+                    destinations.add(serverIp)
+                }
+
                 val socket = DatagramSocket()
-                val packet = DatagramPacket(bytes, bytes.size, address, port)
-                
-                socket.send(packet)
+                socket.broadcast = true
+                for (dest in destinations) {
+                    try {
+                        val address = InetAddress.getByName(dest)
+                        val packet = DatagramPacket(bytes, bytes.size, address, port)
+                        socket.send(packet)
+                        Log.d(TAG, "Magic Packet successfully sent to $dest:$port for MAC $macAddress")
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Failed to send Magic Packet to $dest", e)
+                    }
+                }
                 socket.close()
 
-                Log.d(TAG, "Magic Packet успешно отправлен на $broadcastIp:$port для MAC $macAddress")
                 mainHandler.post {
                     callback(true, null)
                 }

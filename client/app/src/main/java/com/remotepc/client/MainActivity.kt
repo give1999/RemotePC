@@ -160,7 +160,7 @@ class MainActivity : AppCompatActivity() {
             settingsManager.macAddress = mac
             settingsManager.broadcastIp = broadcastIp
 
-            WolManager.sendMagicPacket(mac, broadcastIp) { success, error ->
+            WolManager.sendMagicPacket(mac, broadcastIp, settingsManager.serverIp) { success, error ->
                 if (success) {
                     Toast.makeText(this, "Magic Packet успешно отправлен", Toast.LENGTH_SHORT).show()
                 } else {
