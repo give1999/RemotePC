@@ -85,6 +85,7 @@ class TestInputEmulatorEdgeCases(unittest.TestCase):
         self.assertEqual(mock_send_input.call_count, 100)
         
         # Test unexpected types (should return early without raising AttributeError or calling SendInput)
+        mock_send_input.reset_mock()
         emulator.handle_key_press(123)
         self.assertFalse(mock_send_input.called)
         emulator.handle_key_press([123])
