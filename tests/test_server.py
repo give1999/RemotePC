@@ -37,7 +37,7 @@ class TestPowerManager(unittest.TestCase):
         manager = PowerManager(dry_run=False)
         self.assertTrue(manager.execute_command("lock"))
         mock_run.assert_called_once_with(
-            ["rundll32.exe", "user32.dll", "LockWorkStation"],
+            ["rundll32.exe", "user32.dll,LockWorkStation"],
             check=True,
             shell=False
         )
