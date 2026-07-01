@@ -41,8 +41,11 @@ if (-not $isInAdminRole) {
     Exit 1
 }
 
+$runScript = Join-Path $projectRoot "run_server.pyw"
+$runScript = [System.IO.Path]::GetFullPath($runScript)
+
 # В планировщике задач Windows внутренние кавычки в аргументе /tr должны быть экранированы с помощью обратного слэша и кавычки.
-$taskRun = "cmd.exe /c cd /d \`"$projectRoot\`" && \`"$pythonPath\`" -m server.main"
+$taskRun = "\`"$pythonPath\`" \`"$runScript\`""
 
 $process = Start-Process -FilePath "schtasks.exe" -ArgumentList "/create /tn `"RemotePCServer`" /tr `"$taskRun`" /sc onlogon /rl highest /f" -NoNewWindow -PassThru -Wait
 
