@@ -94,13 +94,13 @@ class InputEmulator:
         try:
             x_val = float(x)
             y_val = float(y)
-        except (TypeError, ValueError) as e:
-            raise ValueError("Invalid mouse move coordinates (could not convert to float)") from e
+        except (TypeError, ValueError):
+            logging.warning(f"Invalid mouse move coordinates: x={x}, y={y} (could not convert to float)")
+            return
 
-        if math.isnan(x_val) or math.isnan(y_val):
-            raise ValueError("NaN coordinates not allowed")
-        if not math.isfinite(x_val) or not math.isfinite(y_val):
-            raise OverflowError("Infinite coordinates not allowed")
+        if not (math.isfinite(x_val) and math.isfinite(y_val)):
+            logging.warning(f"Non-finite mouse move coordinates: x={x_val}, y={y_val}")
+            return
 
         x_val = max(0.0, min(1.0, x_val))
         y_val = max(0.0, min(1.0, y_val))
@@ -145,13 +145,13 @@ class InputEmulator:
         try:
             x_val = float(x)
             y_val = float(y)
-        except (TypeError, ValueError) as e:
-            raise ValueError("Invalid mouse drag coordinates (could not convert to float)") from e
+        except (TypeError, ValueError):
+            logging.warning(f"Invalid mouse drag coordinates: x={x}, y={y} (could not convert to float)")
+            return
 
-        if math.isnan(x_val) or math.isnan(y_val):
-            raise ValueError("NaN coordinates not allowed")
-        if not math.isfinite(x_val) or not math.isfinite(y_val):
-            raise OverflowError("Infinite coordinates not allowed")
+        if not (math.isfinite(x_val) and math.isfinite(y_val)):
+            logging.warning(f"Non-finite mouse drag coordinates: x={x_val}, y={y_val}")
+            return
 
         x_val = max(0.0, min(1.0, x_val))
         y_val = max(0.0, min(1.0, y_val))
@@ -177,10 +177,11 @@ class InputEmulator:
             logging.warning(f"Unsupported drag action {action}")
 
     def handle_key_press(self, key: str):
+        if not isinstance(key, str):
+            logging.warning(f"Invalid key type: {type(key)}")
+            return
         if not key:
             return
-        if not isinstance(key, str):
-            raise AttributeError("Key must be a string")
 
         key_lower = key.lower()
         if key_lower in SPECIAL_KEYS:
