@@ -13,9 +13,9 @@ from server.ws_server import WebSocketServer
 from server.input_emulation import InputEmulator
 
 class TestVideoAdaptationAdversarial(unittest.IsolatedAsyncioTestCase):
-    async def test_fps_zero_raises_zero_division_error(self):
-        # При fps=0, интервал 1.0 / fps вызывает ZeroDivisionError.
-        # Проверяем, что сервер падает/завершает поток трансляции из-за ZeroDivisionError.
+    async def test_fps_zero_clamping(self):
+        # При fps=0, частота кадров зажимается до значения по умолчанию (20).
+        # Проверяем, что сервер продолжает работать и шлет кадры.
         server = WebSocketServer(host="127.0.0.1", port=8201, dry_run=True, fps=0)
         server.capturer = MagicMock()
         server.capturer.capture = MagicMock(return_value=b"frame")
@@ -23,12 +23,8 @@ class TestVideoAdaptationAdversarial(unittest.IsolatedAsyncioTestCase):
         await server.start()
         try:
             async with websockets.connect("ws://127.0.0.1:8201") as ws:
-                # Даем время на выполнение цикла отправки
-                await asyncio.sleep(0.1)
-                # Поскольку stream_screen_loop упал из-за ZeroDivisionError,
-                # клиент не получит ни одного кадра
-                with self.assertRaises(asyncio.TimeoutError):
-                    await asyncio.wait_for(ws.recv(), timeout=0.1)
+                frame = await asyncio.wait_for(ws.recv(), timeout=0.5)
+                self.assertEqual(frame, b"frame")
         finally:
             await server.stop()
 
@@ -94,39 +90,36 @@ class TestVideoAdaptationAdversarial(unittest.IsolatedAsyncioTestCase):
                 capturer.close()
 
 class TestScreenCaptureErrors(unittest.IsolatedAsyncioTestCase):
-    async def test_capture_exception_stops_stream_loop(self):
-        # Исключение в захвате экрана останавливает цикл стриминга,
-        # но не закрывает соединение websocket.
+    async def test_capture_exception_does_not_stop_stream_loop(self):
+        # При ошибке capture() стриминг не умирает навсегда (после восстановления захвата он продолжается).
         server = WebSocketServer(host="127.0.0.1", port=8203, dry_run=True)
         server.capturer = MagicMock()
-        server.capturer.capture = MagicMock(side_effect=RuntimeError("MSS capture failed"))
+        server.capturer.capture = MagicMock(side_effect=[RuntimeError("MSS capture failed"), b"frame_recovered"])
         
         await server.start()
         try:
             async with websockets.connect("ws://127.0.0.1:8203") as ws:
-                await asyncio.sleep(0.1)
-                # Соединение всё ещё открыто
-                self.assertEqual(ws.state, websockets.State.OPEN)
-                # Но кадров нет
-                with self.assertRaises(asyncio.TimeoutError):
-                    await asyncio.wait_for(ws.recv(), timeout=0.1)
+                frame = await asyncio.wait_for(ws.recv(), timeout=1.0)
+                self.assertEqual(frame, b"frame_recovered")
         finally:
             await server.stop()
 
-    def test_mss_index_error_single_monitor(self):
-        # Если в системе только один монитор (или mss не видит индекс 1),
-        # обращение к self.sct.monitors[1] выбросит IndexError.
+    def test_mss_single_monitor_uses_monitor_zero(self):
+        # Если в системе только один монитор, мы должны использовать monitors[0] и не выбрасывать IndexError.
         with patch("mss.mss", create=True) as mock_mss_class:
             mock_sct = MagicMock()
-            # Только индекс 0 (composite), индекса 1 нет
-            mock_sct.monitors = [{"left": 0, "top": 0, "width": 1920, "height": 1080}]
+            monitor_zero = {"left": 0, "top": 0, "width": 1920, "height": 1080}
+            mock_sct.monitors = [monitor_zero]
+            mock_sct.grab.return_value = np.zeros((100, 100, 4), dtype=np.uint8)
             mock_mss_class.return_value = mock_sct
             
             with patch("server.screen.HAS_MSS", True):
                 capturer = ScreenCapturer()
                 try:
-                    with self.assertRaises(IndexError):
-                        capturer.capture()
+                    frame = capturer.capture()
+                    self.assertIsInstance(frame, bytes)
+                    self.assertTrue(len(frame) > 0)
+                    mock_sct.grab.assert_called_with(monitor_zero)
                 finally:
                     capturer.close()
 
@@ -150,11 +143,9 @@ class TestSocketRacesAndConcurrency(unittest.IsolatedAsyncioTestCase):
         finally:
             await server.stop()
 
-    async def test_process_request_race_condition(self):
-        # Состояние гонки при одновременном подключении.
-        # Метод process_request проверяет len(self.clients) >= 1.
-        # Но self.clients заполняется только в handler.
-        # Два клиента, подключившиеся одновременно до начала handler, могут обойти проверку.
+    async def test_process_request_race_condition_prevented(self):
+        # Второе параллельное подключение надежно блокируется (возвращается 503 Service Unavailable),
+        # даже если они происходят одновременно.
         server = WebSocketServer(host="127.0.0.1", port=8205, dry_run=True)
         server.capturer = MagicMock()
         server.capturer.capture = MagicMock(return_value=b"frame")
@@ -167,19 +158,22 @@ class TestSocketRacesAndConcurrency(unittest.IsolatedAsyncioTestCase):
             
             results = await asyncio.gather(ws1_task, ws2_task, return_exceptions=True)
             
-            # Проверяем, удалось ли обойти ограничение:
-            # Если оба подключения успешны, значит, состояние гонки воспроизведено.
-            successful_connections = [ws for ws in results if not isinstance(ws, Exception)]
+            success = 0
+            rejected_503 = 0
             
-            # Закроем все успешные подключения
-            for ws in successful_connections:
-                await ws.close()
-                
-            # Зафиксируем результат гонки в логах/ассерте.
-            # Если баг есть — оба пройдут.
-            # Мы ожидаем, что состояние гонки допускает это.
-            if len(successful_connections) == 2:
-                logging.warning("Race condition confirmed: two clients bypassed concurrency check!")
+            for res in results:
+                if isinstance(res, Exception):
+                    status_code = getattr(res, "status_code", None)
+                    if status_code is None and hasattr(res, "response") and res.response is not None:
+                        status_code = getattr(res.response, "status_code", None)
+                    if status_code == 503:
+                        rejected_503 += 1
+                else:
+                    success += 1
+                    await res.close()
+                    
+            self.assertEqual(success, 1)
+            self.assertEqual(rejected_503, 1)
         finally:
             await server.stop()
 
