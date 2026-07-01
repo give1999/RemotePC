@@ -40,7 +40,12 @@ class ScreenCapturer:
         with self.lock:
             try:
                 if HAS_MSS and self.sct:
-                    monitor = self.sct.monitors[1]
+                    if len(self.sct.monitors) >= 2:
+                        monitor = self.sct.monitors[1]
+                    elif len(self.sct.monitors) >= 1:
+                        monitor = self.sct.monitors[0]
+                    else:
+                        raise IndexError("No monitors available in mss")
                     sct_img = self.sct.grab(monitor)
                     img = np.array(sct_img)
                     img = cv2.cvtColor(img, cv2.COLOR_BGRA2BGR)
