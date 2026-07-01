@@ -27,13 +27,14 @@ class TestInputEmulatorAdversarial(unittest.TestCase):
         emulator.handle_mouse_move(1.5, 2.0)
         mock_set_pos.assert_called_with(1919, 1079)
 
-        # 3. NaN coordinates: should handle safely without raising exceptions
+        # 3. NaN coordinates: should handle safely without exceptions and not set position
+        mock_set_pos.reset_mock()
         emulator.handle_mouse_move(float("nan"), 0.5)
         self.assertFalse(mock_set_pos.called)
         emulator.handle_mouse_move(0.5, float("nan"))
         self.assertFalse(mock_set_pos.called)
 
-        # 4. Infinity coordinates: should handle safely without raising exceptions
+        # 4. Infinity coordinates: should handle safely without exceptions and not set position
         emulator.handle_mouse_move(float("inf"), 0.5)
         self.assertFalse(mock_set_pos.called)
         emulator.handle_mouse_move(0.5, float("-inf"))
@@ -55,12 +56,14 @@ class TestInputEmulatorAdversarial(unittest.TestCase):
         emulator.handle_mouse_drag(1.1, 1.2, "move")
         mock_set_pos.assert_called_with(999, 999)
 
-        # 3. NaN coordinates: should handle safely without raising exceptions
+        # 3. NaN coordinates: should handle safely without exceptions and not set position
+        mock_set_pos.reset_mock()
+        mock_send_input.reset_mock()
         emulator.handle_mouse_drag(float("nan"), 0.5, "move")
         self.assertFalse(mock_set_pos.called)
         self.assertFalse(mock_send_input.called)
 
-        # 4. Infinity coordinates: should handle safely without raising exceptions
+        # 4. Infinity coordinates: should handle safely without exceptions and not set position
         emulator.handle_mouse_drag(float("inf"), 0.5, "end")
         self.assertFalse(mock_set_pos.called)
         self.assertFalse(mock_send_input.called)
@@ -168,9 +171,10 @@ class TestWebSocketServerAdversarial(unittest.IsolatedAsyncioTestCase):
                     
                     # Short sleep to overlap with other connections
                     await asyncio.sleep(0.02)
-            except websockets.exceptions.InvalidStatusCode as e:
-                # We expect status code 503 for concurrent connections
-                self.assertEqual(e.status_code, 503)
+            except (websockets.exceptions.InvalidStatus, websockets.exceptions.InvalidStatusCode) as e:
+                # We expect status code 503 for concurrent connections rejection
+                status_code = getattr(e, "status_code", None) or e.response.status_code
+                self.assertEqual(status_code, 503)
             except Exception as e:
                 # We do not expect connection errors
                 self.fail(f"Client {client_id} encountered exception: {e}")
