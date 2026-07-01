@@ -205,7 +205,7 @@ class TestServerSafetyHardening(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(mock_send_input.called)
 
     async def test_concurrent_connection_rejection(self):
-        server = WebSocketServer(host="127.0.0.1", port=8096, dry_run=True)
+        server = WebSocketServer(host="127.0.0.1", port=8107, dry_run=True)
         server.emulator = MagicMock()
         server.power_manager = MagicMock()
         server.capturer = MagicMock()
@@ -215,13 +215,13 @@ class TestServerSafetyHardening(unittest.IsolatedAsyncioTestCase):
         
         try:
             # Client 1 connects successfully
-            ws1 = await websockets.connect("ws://127.0.0.1:8096")
+            ws1 = await websockets.connect("ws://127.0.0.1:8107")
             frame = await ws1.recv()
             self.assertEqual(frame, b"fake_frame")
             
             # Client 2 tries to connect and should be rejected/closed with 1013 during handshake
             try:
-                await websockets.connect("ws://127.0.0.1:8096")
+                await websockets.connect("ws://127.0.0.1:8107")
                 self.fail("Concurrent connection was not rejected")
             except Exception as e:
                 status = getattr(e, "status_code", None)
