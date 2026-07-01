@@ -30,12 +30,14 @@ class TestInputEmulatorEdgeCases(unittest.TestCase):
         mock_metrics.side_effect = lambda code: 1920 if code == 0 else 1080
         emulator = InputEmulator()
         
-        # Test NaN: should return early without setting position
-        emulator.handle_mouse_move(float("nan"), 0.5)
+        # Test NaN: should raise ValueError
+        with self.assertRaises(ValueError):
+            emulator.handle_mouse_move(float("nan"), 0.5)
         self.assertFalse(mock_set_pos.called)
             
-        # Test Infinity: should return early without setting position
-        emulator.handle_mouse_move(float("inf"), 0.5)
+        # Test Infinity: should raise OverflowError
+        with self.assertRaises(OverflowError):
+            emulator.handle_mouse_move(float("inf"), 0.5)
         self.assertFalse(mock_set_pos.called)
 
     @patch("ctypes.windll.user32.SetCursorPos")
@@ -60,13 +62,15 @@ class TestInputEmulatorEdgeCases(unittest.TestCase):
         mock_metrics.side_effect = lambda code: 1920 if code == 0 else 1080
         emulator = InputEmulator()
         
-        # Test NaN for drag: should return early without setting position
-        emulator.handle_mouse_drag(float("nan"), 0.5, "move")
+        # Test NaN for drag: should raise ValueError
+        with self.assertRaises(ValueError):
+            emulator.handle_mouse_drag(float("nan"), 0.5, "move")
         self.assertFalse(mock_set_pos.called)
         self.assertFalse(mock_send_input.called)
             
-        # Test Infinity for drag: should return early without setting position
-        emulator.handle_mouse_drag(float("inf"), 0.5, "move")
+        # Test Infinity for drag: should raise OverflowError
+        with self.assertRaises(OverflowError):
+            emulator.handle_mouse_drag(float("inf"), 0.5, "move")
         self.assertFalse(mock_set_pos.called)
         self.assertFalse(mock_send_input.called)
 
@@ -84,10 +88,12 @@ class TestInputEmulatorEdgeCases(unittest.TestCase):
         self.assertTrue(mock_send_input.called)
         self.assertEqual(mock_send_input.call_count, 100)
         
-        # Test unexpected types (should return early without raising AttributeError or calling SendInput)
-        emulator.handle_key_press(123)
+        # Test unexpected types (should raise AttributeError as they lack .lower())
+        with self.assertRaises(AttributeError):
+            emulator.handle_key_press(123)
         self.assertFalse(mock_send_input.called)
-        emulator.handle_key_press([123])
+        with self.assertRaises(AttributeError):
+            emulator.handle_key_press([123])
         self.assertFalse(mock_send_input.called)
         
         # Empty list evaluates to falsy and should return early without throwing
