@@ -59,7 +59,9 @@ def main():
     if sys.stdout is not None:
         log_handlers.append(logging.StreamHandler(sys.stdout))
     else:
-        log_handlers.append(logging.FileHandler("server.log", encoding="utf-8"))
+        import os
+        log_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "server.log")
+        log_handlers.append(logging.FileHandler(log_path, encoding="utf-8"))
 
     log_level = logging.DEBUG if args.debug else logging.INFO
     logging.basicConfig(
