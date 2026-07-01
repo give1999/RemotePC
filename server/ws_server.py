@@ -13,6 +13,8 @@ class WebSocketServer:
         self.host = host
         self.port = port
         self.dry_run = dry_run
+        if fps <= 0:
+            fps = 20
         self.fps = fps
         self.quality = quality
         
@@ -22,15 +24,29 @@ class WebSocketServer:
         
         self.clients: Set[websockets.WebSocketServerProtocol] = set()
         self.server = None
+        self.connection_lock = asyncio.Lock()
 
     async def process_request(self, *args, **kwargs):
-        if len(self.clients) >= 1:
+        if self.connection_lock.locked() or len(self.clients) >= 1:
             logging.warning("Rejecting concurrent connection attempt during handshake")
             from websockets.datastructures import Headers
             from websockets.http11 import Response
             headers = Headers()
             headers["Content-Type"] = "text/plain"
             return Response(503, "Service Unavailable", headers, b"Try Again Later")
+        
+        await self.connection_lock.acquire()
+        
+        async def auto_release():
+            await asyncio.sleep(5.0)
+            try:
+                if self.connection_lock.locked():
+                    logging.warning("Lock auto-released after handshake timeout")
+                    self.connection_lock.release()
+            except RuntimeError:
+                pass
+        
+        asyncio.create_task(auto_release())
         return None
 
     async def start(self):
@@ -53,6 +69,12 @@ class WebSocketServer:
         self.clients.add(websocket)
         logging.info(f"Client connected from {websocket.remote_address}. Active connections: {len(self.clients)}")
         
+        try:
+            if self.connection_lock.locked():
+                self.connection_lock.release()
+        except RuntimeError:
+            pass
+            
         self.emulator.update_screen_size()
 
         stream_task = asyncio.create_task(self.stream_screen_loop(websocket))
@@ -79,25 +101,34 @@ class WebSocketServer:
                 await stream_task
             except asyncio.CancelledError:
                 pass
+            
+            try:
+                if self.connection_lock.locked():
+                    self.connection_lock.release()
+            except RuntimeError:
+                pass
+                
             logging.info(f"Client disconnected {websocket.remote_address}. Active connections: {len(self.clients)}")
 
     async def stream_screen_loop(self, websocket):
-        interval = 1.0 / self.fps
-        try:
-            while websocket in self.clients:
-                start_time = asyncio.get_event_loop().time()
-                
+        fps = self.fps if self.fps > 0 else 20
+        interval = 1.0 / fps
+        while websocket in self.clients:
+            start_time = asyncio.get_event_loop().time()
+            try:
                 frame_bytes = await asyncio.to_thread(self.capturer.capture)
-                
                 await websocket.send(frame_bytes)
-                
-                elapsed = asyncio.get_event_loop().time() - start_time
-                sleep_time = max(0.001, interval - elapsed)
+            except websockets.exceptions.ConnectionClosed:
+                break
+            except Exception as e:
+                logging.error(f"Error during capturing or sending frame: {e}")
+            
+            elapsed = asyncio.get_event_loop().time() - start_time
+            sleep_time = max(0.001, interval - elapsed)
+            try:
                 await asyncio.sleep(sleep_time)
-        except websockets.exceptions.ConnectionClosed:
-            pass
-        except Exception as e:
-            logging.error(f"Exception in screen stream: {e}")
+            except asyncio.CancelledError:
+                break
 
     async def route_command(self, payload: dict):
         cmd_type = payload.get("type")
