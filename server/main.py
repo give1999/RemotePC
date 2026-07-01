@@ -1,7 +1,21 @@
+import sys
+import os
+
+if sys.stdout is None or sys.stderr is None:
+    log_dir = os.path.dirname(os.path.abspath(__file__))
+    try:
+        sys.stdout = open(os.path.join(log_dir, "server_stdout.log"), "w", encoding="utf-8")
+        sys.stderr = open(os.path.join(log_dir, "server_stderr.log"), "w", encoding="utf-8")
+    except Exception:
+        class DummyStream:
+            def write(self, data): pass
+            def flush(self): pass
+        sys.stdout = DummyStream()
+        sys.stderr = DummyStream()
+
 import argparse
 import asyncio
 import logging
-import sys
 
 from .ws_server import WebSocketServer
 
