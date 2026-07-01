@@ -259,7 +259,7 @@ class MainActivity : AppCompatActivity() {
             tvConnectionStatus.text = "Статус: Автопоиск сервера..."
             btnAutoDiscover.isEnabled = false
 
-            ServerDiscoverer.discover(this) { foundIp ->
+            ServerDiscoverer.discover(this, settingsManager.serverIp) { foundIp ->
                 btnAutoDiscover.isEnabled = true
                 if (foundIp != null) {
                     etServerIp.setText(foundIp)

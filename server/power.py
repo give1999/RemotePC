@@ -15,7 +15,7 @@ class PowerManager:
         elif command == "reboot":
             cmd_args = ["shutdown", "/r", "/t", "0"]
         elif command == "sleep":
-            cmd_args = ["rundll32.exe", "powrprof.dll,SetSuspendState", "0,1,0"]
+            cmd_args = ["powershell", "-Command", "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Application]::SetSuspendState('Suspend', $false, $false)"]
         elif command == "lock":
             cmd_args = ["rundll32.exe", "user32.dll,LockWorkStation"]
         else:

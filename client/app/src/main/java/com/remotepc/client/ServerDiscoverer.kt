@@ -19,27 +19,34 @@ object ServerDiscoverer {
     private const val TIMEOUT_MS = 150
     private const val SCAN_TIMEOUT_SEC = 6L
 
-    fun discover(context: Context, callback: (String?) -> Unit) {
+    fun discover(context: Context, savedIp: String?, callback: (String?) -> Unit) {
         val mainHandler = Handler(Looper.getMainLooper())
         val localIp = getLocalIpAddress()
         
-        if (localIp == null) {
-            Log.w(TAG, "Не удалось определить локальный IP-адрес")
+        val prefixes = mutableSetOf<String>()
+        if (localIp != null) {
+            val parts = localIp.split(".")
+            if (parts.size == 4) {
+                prefixes.add("${parts[0]}.${parts[1]}.${parts[2]}.")
+            }
+        }
+        
+        if (!savedIp.isNullOrEmpty()) {
+            val parts = savedIp.split(".")
+            if (parts.size == 4) {
+                prefixes.add("${parts[0]}.${parts[1]}.${parts[2]}.")
+            }
+        }
+
+        if (prefixes.isEmpty()) {
+            Log.w(TAG, "Не удалось определить префиксы для сканирования")
             callback(null)
             return
         }
 
-        Log.d(TAG, "Локальный IP-адрес устройства: $localIp")
-        val parts = localIp.split(".")
-        if (parts.size != 4) {
-            Log.w(TAG, "Неверный формат IP-адреса: $localIp")
-            callback(null)
-            return
-        }
-
-        val prefix = "${parts[0]}.${parts[1]}.${parts[2]}."
+        Log.d(TAG, "Сканируемые префиксы: $prefixes")
         val activeScan = AtomicBoolean(true)
-        val executor = Executors.newFixedThreadPool(40)
+        val executor = Executors.newFixedThreadPool(80)
 
         // Запуск таймаута сканирования
         val timeoutExecutor = Executors.newSingleThreadScheduledExecutor()
@@ -53,40 +60,39 @@ object ServerDiscoverer {
             }
         }, SCAN_TIMEOUT_SEC, TimeUnit.SECONDS)
 
-        for (i in 1..254) {
-            val targetIp = prefix + i
-            // Не пингуем сами себя
-            if (targetIp == localIp) continue
+        for (prefix in prefixes) {
+            for (i in 1..254) {
+                val targetIp = prefix + i
+                if (targetIp == localIp) continue
 
-            executor.execute {
-                if (!activeScan.get()) return@execute
-                var socket: Socket? = null
-                try {
-                    socket = Socket()
-                    socket.connect(InetSocketAddress(targetIp, PORT), TIMEOUT_MS)
-                    
-                    // Если соединение успешно
-                    if (activeScan.compareAndSet(true, false)) {
-                        Log.d(TAG, "Сервер успешно обнаружен на IP: $targetIp")
-                        executor.shutdownNow()
-                        timeoutExecutor.shutdownNow()
-                        mainHandler.post {
-                            callback(targetIp)
-                        }
-                    }
-                } catch (e: Exception) {
-                    // Игнорируем ошибки подключения
-                } finally {
+                executor.execute {
+                    if (!activeScan.get()) return@execute
+                    var socket: Socket? = null
                     try {
-                        socket?.close()
-                    } catch (ex: Exception) {
+                        socket = Socket()
+                        socket.connect(InetSocketAddress(targetIp, PORT), TIMEOUT_MS)
+                        
+                        if (activeScan.compareAndSet(true, false)) {
+                            Log.d(TAG, "Сервер успешно обнаружен на IP: $targetIp")
+                            executor.shutdownNow()
+                            timeoutExecutor.shutdownNow()
+                            mainHandler.post {
+                                callback(targetIp)
+                            }
+                        }
+                    } catch (e: Exception) {
                         // Игнорируем
+                    } finally {
+                        try {
+                            socket?.close()
+                        } catch (ex: Exception) {
+                            // Игнорируем
+                        }
                     }
                 }
             }
         }
 
-        // Завершаем пул, когда задачи закончатся
         executor.shutdown()
         Thread {
             try {
