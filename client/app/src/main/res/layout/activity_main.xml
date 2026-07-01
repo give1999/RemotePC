@@ -192,12 +192,11 @@
             app:layout_constraintLeft_toLeftOf="parent"
             app:layout_constraintTop_toTopOf="parent" />
 
-        <ImageView
+        <com.remotepc.client.ZoomableImageView
             android:id="@+id/iv_screen_stream"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:background="#FF222222"
-            android:scaleType="fitCenter"
             android:contentDescription="Экран удаленного ПК"
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintBottom_toTopOf="@id/layout_checkboxes" />
@@ -210,30 +209,166 @@
             android:gravity="center"
             android:layout_marginStart="16dp"
             android:layout_marginEnd="16dp"
-            app:layout_constraintBottom_toTopOf="@id/btn_keyboard"
+            app:layout_constraintBottom_toTopOf="@id/layout_control_buttons"
             app:layout_constraintTop_toBottomOf="@id/iv_screen_stream">
 
             <CheckBox
                 android:id="@+id/cb_right_click"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginEnd="16dp"
+                android:layout_marginEnd="8dp"
                 android:text="ПКМ" />
 
             <CheckBox
                 android:id="@+id/cb_drag_mode"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginEnd="8dp"
                 android:text="Перетаскивание" />
+
+            <CheckBox
+                android:id="@+id/cb_trackpad_mode"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Трекпад" />
         </LinearLayout>
 
-        <Button
-            android:id="@+id/btn_keyboard"
+        <LinearLayout
+            android:id="@+id/layout_control_buttons"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Клавиатура"
+            android:orientation="horizontal"
             android:layout_margin="16dp"
-            app:layout_constraintBottom_toBottomOf="parent" />
+            app:layout_constraintBottom_toBottomOf="parent">
+
+            <Button
+                android:id="@+id/btn_keyboard"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:layout_marginEnd="8dp"
+                android:text="Клавиатура" />
+
+            <Button
+                android:id="@+id/btn_rotate_portrait"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Поворот" />
+        </LinearLayout>
+
+        <!-- Плавающая кнопка вызова меню (для альбомного режима) -->
+        <ImageButton
+            android:id="@+id/btn_menu_floating"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_margin="16dp"
+            android:background="@android:drawable/btn_default"
+            android:src="@android:drawable/ic_menu_manage"
+            android:contentDescription="Меню управления"
+            android:visibility="gone"
+            app:layout_constraintRight_toRightOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+        <!-- Боковая панель управления для альбомной ориентации (по умолчанию скрыта) -->
+        <ScrollView
+            android:id="@+id/layout_sidebar"
+            android:layout_width="240dp"
+            android:layout_height="match_parent"
+            android:background="#D91A1A1A"
+            android:visibility="gone"
+            app:layout_constraintRight_toRightOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toBottomOf="parent">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Управление"
+                    android:textColor="#FFFFFF"
+                    android:textSize="18sp"
+                    android:textStyle="bold"
+                    android:layout_marginBottom="16dp" />
+
+                <CheckBox
+                    android:id="@+id/cb_right_click_sidebar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Правая кнопка (ПКМ)"
+                    android:textColor="#FFFFFF"
+                    android:layout_marginBottom="12dp" />
+
+                <CheckBox
+                    android:id="@+id/cb_drag_mode_sidebar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Перетаскивание"
+                    android:textColor="#FFFFFF"
+                    android:layout_marginBottom="12dp" />
+
+                <CheckBox
+                    android:id="@+id/cb_trackpad_mode_sidebar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Режим трекпада"
+                    android:textColor="#FFFFFF"
+                    android:layout_marginBottom="16dp" />
+
+                <TextView
+                    android:id="@+id/tv_sensitivity_label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Чувствительность: 1.0x"
+                    android:textColor="#CCCCCC"
+                    android:textSize="14sp"
+                    android:layout_marginBottom="4dp" />
+
+                <SeekBar
+                    android:id="@+id/sb_sensitivity"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:max="29"
+                    android:progress="9"
+                    android:layout_marginBottom="16dp" />
+
+                <Button
+                    android:id="@+id/btn_keyboard_sidebar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Клавиатура"
+                    android:layout_marginBottom="12dp" />
+
+                <Button
+                    android:id="@+id/btn_reset_zoom"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Сбросить зум"
+                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                    android:textColor="#FFFFFF"
+                    android:layout_marginBottom="12dp" />
+
+                <Button
+                    android:id="@+id/btn_rotate_sidebar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Портретный режим"
+                    android:backgroundTint="#FF444444"
+                    android:layout_marginBottom="16dp" />
+
+                <Button
+                    android:id="@+id/btn_close_sidebar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Закрыть"
+                    android:backgroundTint="#FFCC0000" />
+            </LinearLayout>
+        </ScrollView>
     </androidx.constraintlayout.widget.ConstraintLayout>
 
     <!-- Вкладка 4: Питание -->

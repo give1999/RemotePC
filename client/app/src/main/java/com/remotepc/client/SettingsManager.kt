@@ -29,4 +29,12 @@ class SettingsManager(context: Context) {
     var broadcastIp: String
         get() = prefs.getString(KEY_BROADCAST_IP, "255.255.255.255") ?: "255.255.255.255"
         set(value) = prefs.edit().putString(KEY_BROADCAST_IP, value).apply()
+
+    var sensitivity: Float
+        get() = prefs.getFloat("sensitivity", 1.0f)
+        set(value) = prefs.edit().putFloat("sensitivity", value).apply()
+
+    var trackpadMode: Boolean
+        get() = prefs.getBoolean("trackpad_mode", false)
+        set(value) = prefs.edit().putBoolean("trackpad_mode", value).apply()
 }
