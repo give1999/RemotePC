@@ -112,7 +112,7 @@ class TestPowerManagerEdgeCases(unittest.TestCase):
 
 class TestWebSocketConcurrency(unittest.IsolatedAsyncioTestCase):
     async def test_rapid_concurrency(self):
-        server = WebSocketServer(host="127.0.0.1", port=8104, dry_run=True)
+        server = WebSocketServer(host="127.0.0.1", port=8154, dry_run=True)
         # Mock emulator and power manager to avoid actual OS input simulation
         server.emulator = MagicMock()
         server.power_manager = MagicMock()
@@ -125,7 +125,7 @@ class TestWebSocketConcurrency(unittest.IsolatedAsyncioTestCase):
         
         async def mock_client():
             try:
-                async with websockets.connect("ws://127.0.0.1:8104") as ws:
+                async with websockets.connect("ws://127.0.0.1:8154") as ws:
                     # Read a frame
                     frame = await ws.recv()
                     self.assertEqual(frame, b"fake_jpeg")
@@ -137,23 +137,24 @@ class TestWebSocketConcurrency(unittest.IsolatedAsyncioTestCase):
             except Exception:
                 pass
 
-        # Spawn 50 concurrent client connections
-        num_clients = 50
-        tasks = [asyncio.create_task(mock_client()) for _ in range(num_clients)]
-        
-        # Wait for all clients to finish. Set a 5.0 second timeout to detect deadlocks.
         try:
-            await asyncio.wait_for(asyncio.gather(*tasks), timeout=5.0)
-        except asyncio.TimeoutError:
-            self.fail("Concurrent WebSocket connections deadlocked or timed out")
-        
-        # Give the server loop a moment to handle all disconnections and run finalizers
-        await asyncio.sleep(0.1)
-        
-        # Verify no clients remain registered
-        self.assertEqual(len(server.clients), 0, f"Leaked clients: {len(server.clients)}")
-        
-        await server.stop()
+            # Spawn 50 concurrent client connections
+            num_clients = 50
+            tasks = [asyncio.create_task(mock_client()) for _ in range(num_clients)]
+            
+            # Wait for all clients to finish. Set a 5.0 second timeout to detect deadlocks.
+            try:
+                await asyncio.wait_for(asyncio.gather(*tasks), timeout=5.0)
+            except asyncio.TimeoutError:
+                self.fail("Concurrent WebSocket connections deadlocked or timed out")
+            
+            # Give the server loop a moment to handle all disconnections and run finalizers
+            await asyncio.sleep(0.1)
+            
+            # Verify no clients remain registered
+            self.assertEqual(len(server.clients), 0, f"Leaked clients: {len(server.clients)}")
+        finally:
+            await server.stop()
 
 if __name__ == "__main__":
     unittest.main()
