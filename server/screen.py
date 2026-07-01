@@ -1,0 +1,71 @@
+import logging
+import cv2
+import numpy as np
+import sys
+import ctypes
+import threading
+from PIL import ImageGrab
+
+if sys.platform == "win32":
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(2)
+    except Exception as e:
+        logging.warning(f"Failed to set DPI awareness via shcore: {e}")
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()
+        except Exception as e2:
+            logging.warning(f"Failed to set DPI awareness via user32: {e2}")
+
+try:
+    import mss
+    HAS_MSS = True
+except ImportError:
+    HAS_MSS = False
+    logging.warning("mss is not installed. Will fall back to PIL ImageGrab.")
+
+class ScreenCapturer:
+    def __init__(self, quality=70, scale=1.0):
+        self.quality = quality
+        self.scale = scale
+        self.sct = None
+        self.lock = threading.Lock()
+        if HAS_MSS:
+            try:
+                self.sct = mss.mss()
+            except Exception as e:
+                logging.error(f"Failed to initialize mss: {e}")
+                self.sct = None
+
+    def capture(self) -> bytes:
+        with self.lock:
+            try:
+                if HAS_MSS and self.sct:
+                    monitor = self.sct.monitors[1]
+                    sct_img = self.sct.grab(monitor)
+                    img = np.array(sct_img)
+                    img = cv2.cvtColor(img, cv2.COLOR_BGRA2BGR)
+                else:
+                    img_pil = ImageGrab.grab()
+                    img = np.array(img_pil)
+                    img = cv2.cvtColor(img, cv2.COLOR_RGB2BGR)
+
+                if self.scale != 1.0:
+                    width = int(img.shape[1] * self.scale)
+                    height = int(img.shape[0] * self.scale)
+                    img = cv2.resize(img, (width, height), interpolation=cv2.INTER_AREA)
+
+                result, buffer = cv2.imencode('.jpg', img, [int(cv2.IMWRITE_JPEG_QUALITY), self.quality])
+                if not result:
+                    raise RuntimeError("OpenCV JPEG encoding failed")
+                return buffer.tobytes()
+            except Exception as e:
+                logging.error(f"Error capturing screen: {e}")
+                raise e
+
+    def close(self):
+        with self.lock:
+            if self.sct:
+                try:
+                    self.sct.close()
+                except Exception:
+                    pass
