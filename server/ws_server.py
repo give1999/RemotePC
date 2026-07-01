@@ -243,6 +243,13 @@ class WebSocketServer:
                             has_ip = True
                             if addr.broadcast:
                                 temp_broadcast = addr.broadcast
+                            elif addr.netmask:
+                                try:
+                                    ip_octets = [int(x) for x in addr.address.split('.')]
+                                    mask_octets = [int(x) for x in addr.netmask.split('.')]
+                                    temp_broadcast = '.'.join(str(ip_octets[i] | (255 - mask_octets[i])) for i in range(4))
+                                except Exception:
+                                    pass
                     elif addr.family == -1:
                         temp_mac = addr.address
                 if has_ip and temp_mac:
