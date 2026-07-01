@@ -1,6 +1,9 @@
 import sys
 import os
 
+# Add package directory to sys.path to allow running as script directly
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+
 is_stdout_valid = False
 if sys.stdout is not None:
     try:
@@ -26,7 +29,7 @@ import argparse
 import asyncio
 import logging
 
-from .ws_server import WebSocketServer
+from ws_server import WebSocketServer
 
 def parse_arguments():
     parser = argparse.ArgumentParser(description="RemotePC Windows Server")

@@ -4,9 +4,9 @@ import logging
 import websockets
 from typing import Set
 
-from .screen import ScreenCapturer
-from .input_emulation import InputEmulator
-from .power import PowerManager
+from screen import ScreenCapturer
+from input_emulation import InputEmulator
+from power import PowerManager
 
 class WebSocketServer:
     def __init__(self, host: str = "0.0.0.0", port: int = 8082, dry_run: bool = False, fps: int = 20, quality: int = 70):
