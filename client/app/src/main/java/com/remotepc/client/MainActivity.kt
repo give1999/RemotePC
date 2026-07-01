@@ -19,6 +19,10 @@ import android.widget.ImageButton
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.Spinner
+import android.widget.ArrayAdapter
+import android.widget.AdapterView
+import org.json.JSONObject
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.textfield.TextInputEditText
@@ -46,6 +50,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var cbTrackpadModeSidebar: CheckBox
     private lateinit var sbSensitivity: SeekBar
     private lateinit var tvSensitivityLabel: TextView
+    private lateinit var spWindowsScale: Spinner
+    private lateinit var spWindowsScaleSidebar: Spinner
 
     private var sensitivity: Float = 1.0f
     private var virtualX: Float = 0.5f
@@ -74,6 +80,38 @@ class MainActivity : AppCompatActivity() {
         cbTrackpadModeSidebar = findViewById(R.id.cb_trackpad_mode_sidebar)
         sbSensitivity = findViewById(R.id.sb_sensitivity)
         tvSensitivityLabel = findViewById(R.id.tv_sensitivity_label)
+
+        spWindowsScale = findViewById(R.id.sp_windows_scale)
+        spWindowsScaleSidebar = findViewById(R.id.sp_windows_scale_sidebar)
+
+        val scaleOptions = arrayOf("100%", "125%", "150%", "175%", "200%")
+        val scaleAdapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, scaleOptions)
+        scaleAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+        spWindowsScale.adapter = scaleAdapter
+        spWindowsScaleSidebar.adapter = scaleAdapter
+
+        var isUpdatingSpinner = false
+        val spinnerListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (isUpdatingSpinner) return
+                isUpdatingSpinner = true
+
+                if (parent?.id == R.id.sp_windows_scale) {
+                    spWindowsScaleSidebar.setSelection(position)
+                } else {
+                    spWindowsScale.setSelection(position)
+                }
+
+                val scaleStr = scaleOptions[position].replace("%", "")
+                val scaleVal = scaleStr.toIntOrNull() ?: 100
+                sendCommand(ScaleCommand(scale = scaleVal))
+
+                isUpdatingSpinner = false
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+        spWindowsScale.onItemSelectedListener = spinnerListener
+        spWindowsScaleSidebar.onItemSelectedListener = spinnerListener
 
         // Элементы вкладок и контейнеров
         val tabLayout = findViewById<TabLayout>(R.id.tabLayout)
@@ -551,12 +589,14 @@ class MainActivity : AppCompatActivity() {
         val layoutControlButtons = findViewById<View>(R.id.layout_control_buttons)
         val btnMenuFloating = findViewById<View>(R.id.btn_menu_floating)
         val layoutSidebar = findViewById<View>(R.id.layout_sidebar)
+        val layoutScalePortrait = findViewById<View>(R.id.layout_scale_portrait)
 
         if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
             tabLayout.visibility = View.GONE
             layoutCheckboxes.visibility = View.GONE
             layoutControlButtons.visibility = View.GONE
             btnMenuFloating.visibility = View.VISIBLE
+            layoutScalePortrait.visibility = View.GONE
 
             val params = ivScreenStream.layoutParams as androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
             params.topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
@@ -585,11 +625,12 @@ class MainActivity : AppCompatActivity() {
             layoutControlButtons.visibility = View.VISIBLE
             btnMenuFloating.visibility = View.GONE
             layoutSidebar.visibility = View.GONE
+            layoutScalePortrait.visibility = View.VISIBLE
 
             val params = ivScreenStream.layoutParams as androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
             params.topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
             params.bottomToBottom = -1
-            params.bottomToTop = R.id.layout_checkboxes
+            params.bottomToTop = R.id.layout_scale_portrait
             params.height = 0
             ivScreenStream.layoutParams = params
 
@@ -604,4 +645,25 @@ class MainActivity : AppCompatActivity() {
         }
         ivScreenStream.resetZoom()
     }
+
+    override fun onBackPressed() {
+        val layoutSidebar = findViewById<View>(R.id.layout_sidebar)
+        val tabLayout = findViewById<TabLayout>(R.id.tabLayout)
+
+        if (layoutSidebar != null && layoutSidebar.visibility == View.VISIBLE) {
+            layoutSidebar.visibility = View.GONE
+        } else if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        } else if (tabLayout != null && tabLayout.selectedTabPosition > 0) {
+            tabLayout.getTabAt(tabLayout.selectedTabPosition - 1)?.select()
+        } else {
+            @Suppress("DEPRECATION")
+            super.onBackPressed()
+        }
+    }
 }
+
+private data class ScaleCommand(
+    val type: String = "change_scale",
+    val scale: Int
+)

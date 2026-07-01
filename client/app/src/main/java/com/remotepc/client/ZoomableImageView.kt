@@ -145,6 +145,7 @@ class ZoomableImageView @JvmOverloads constructor(
     override fun setImageDrawable(drawable: android.graphics.drawable.Drawable?) {
         super.setImageDrawable(drawable)
         updateImageMatrixIfNeeded()
+        imageMatrix = mMatrix
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {

@@ -68,6 +68,17 @@ class WebSocketServer:
     async def handler(self, websocket):
         self.clients.add(websocket)
         logging.info(f"Client connected from {websocket.remote_address}. Active connections: {len(self.clients)}")
+
+        initial_scale = 100
+        try:
+            import subprocess
+            res = subprocess.run([r"server\SetDpi.exe", "get", "1"], capture_output=True, text=True, check=True)
+            output = res.stdout.strip()
+            if "Current Resolution:" in output:
+                initial_scale = int(output.split(":")[-1].strip())
+                logging.info(f"Saved initial DPI scale: {initial_scale}%")
+        except Exception as e:
+            logging.warning(f"Failed to get initial DPI scale: {e}")
         
         try:
             if self.connection_lock.locked():
@@ -102,6 +113,14 @@ class WebSocketServer:
             except asyncio.CancelledError:
                 pass
             
+            # Revert DPI scale to initial
+            try:
+                import subprocess
+                subprocess.run([r"server\SetDpi.exe", str(initial_scale), "1"], check=True)
+                logging.info(f"Automatically reverted DPI scale back to {initial_scale}%")
+            except Exception as e:
+                logging.warning(f"Failed to revert DPI scale: {e}")
+
             try:
                 if self.connection_lock.locked():
                     self.connection_lock.release()
@@ -165,6 +184,16 @@ class WebSocketServer:
                 if command in ("shutdown", "reboot", "sleep"):
                     for ws in list(self.clients):
                         await ws.close(1001, "Server power command closing")
+
+            elif cmd_type == "change_scale":
+                scale = int(payload["scale"])
+                try:
+                    import subprocess
+                    subprocess.run([r"server\SetDpi.exe", str(scale), "1"], check=True)
+                    logging.info(f"Successfully changed DPI scale to {scale}%")
+                    self.emulator.update_screen_size()
+                except Exception as e:
+                    logging.error(f"Failed to change DPI scale to {scale}%: {e}")
                 
             else:
                 logging.warning(f"Unrecognized command: {cmd_type}")

@@ -199,7 +199,33 @@
             android:background="#FF222222"
             android:contentDescription="Экран удаленного ПК"
             app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintBottom_toTopOf="@id/layout_checkboxes" />
+            app:layout_constraintBottom_toTopOf="@id/layout_scale_portrait" />
+
+        <LinearLayout
+            android:id="@+id/layout_scale_portrait"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            app:layout_constraintBottom_toTopOf="@id/layout_checkboxes"
+            app:layout_constraintTop_toBottomOf="@id/iv_screen_stream">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Масштаб Windows:"
+                android:textColor="#888888"
+                android:textSize="14sp"
+                android:layout_marginEnd="8dp" />
+
+            <Spinner
+                android:id="@+id/sp_windows_scale"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:backgroundTint="#FFFFFF" />
+        </LinearLayout>
 
         <LinearLayout
             android:id="@+id/layout_checkboxes"
@@ -210,7 +236,7 @@
             android:layout_marginStart="16dp"
             android:layout_marginEnd="16dp"
             app:layout_constraintBottom_toTopOf="@id/layout_control_buttons"
-            app:layout_constraintTop_toBottomOf="@id/iv_screen_stream">
+            app:layout_constraintTop_toBottomOf="@id/layout_scale_portrait">
 
             <CheckBox
                 android:id="@+id/cb_right_click"
@@ -335,6 +361,21 @@
                     android:layout_height="wrap_content"
                     android:max="29"
                     android:progress="9"
+                    android:layout_marginBottom="16dp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Масштаб Windows:"
+                    android:textColor="#CCCCCC"
+                    android:textSize="14sp"
+                    android:layout_marginBottom="4dp" />
+
+                <Spinner
+                    android:id="@+id/sp_windows_scale_sidebar"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:backgroundTint="#FFFFFF"
                     android:layout_marginBottom="16dp" />
 
                 <Button

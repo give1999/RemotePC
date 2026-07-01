@@ -55,13 +55,17 @@ async def run_server(server):
 def main():
     args = parse_arguments()
 
+    log_handlers = []
+    if sys.stdout is not None:
+        log_handlers.append(logging.StreamHandler(sys.stdout))
+    else:
+        log_handlers.append(logging.FileHandler("server.log", encoding="utf-8"))
+
     log_level = logging.DEBUG if args.debug else logging.INFO
     logging.basicConfig(
         level=log_level,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-        handlers=[
-            logging.StreamHandler(sys.stdout)
-        ]
+        handlers=log_handlers
     )
 
     logging.info("Starting RemotePC Windows Server Application")
