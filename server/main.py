@@ -1,7 +1,16 @@
 import sys
 import os
 
-if sys.stdout is None or sys.stderr is None:
+is_stdout_valid = False
+if sys.stdout is not None:
+    try:
+        sys.stdout.write("")
+        sys.stdout.flush()
+        is_stdout_valid = True
+    except Exception:
+        pass
+
+if not is_stdout_valid:
     log_dir = os.path.dirname(os.path.abspath(__file__))
     try:
         sys.stdout = open(os.path.join(log_dir, "server_stdout.log"), "w", encoding="utf-8")
@@ -70,7 +79,16 @@ def main():
     args = parse_arguments()
 
     log_handlers = []
+    is_stdout_valid = False
     if sys.stdout is not None:
+        try:
+            sys.stdout.write("")
+            sys.stdout.flush()
+            is_stdout_valid = True
+        except Exception:
+            pass
+
+    if is_stdout_valid:
         log_handlers.append(logging.StreamHandler(sys.stdout))
     else:
         import os
