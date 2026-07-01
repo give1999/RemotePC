@@ -30,16 +30,16 @@ class TestMocks(unittest.TestCase):
         self.assertTrue(os.path.exists(apk_path))
 
     def test_websocket_server(self):
-        server = WebSocketServer(port=8082)
+        server = WebSocketServer(port=8108)
         server.start()
         client = None
         try:
             client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-            client.connect(("127.0.0.1", 8082))
+            client.connect(("127.0.0.1", 8108))
             
             handshake = (
                 "GET / HTTP/1.1\r\n"
-                "Host: localhost:8082\r\n"
+                "Host: localhost:8108\r\n"
                 "Upgrade: websocket\r\n"
                 "Connection: Upgrade\r\n"
                 "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
