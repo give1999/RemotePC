@@ -114,7 +114,7 @@ class TestPowerManagerAdversarial(unittest.TestCase):
 class TestWebSocketServerAdversarial(unittest.IsolatedAsyncioTestCase):
     async def test_websocket_graceful_handling_nan_inf(self):
         # We test that sending NaN/Infinity over websocket is caught by ws_server and doesn't crash the handler.
-        server = WebSocketServer(host="127.0.0.1", port=8084, dry_run=True)
+        server = WebSocketServer(host="127.0.0.1", port=8086, dry_run=True)
         # Mock screen capture to prevent actual capturing
         server.capturer = MagicMock()
         server.capturer.capture = MagicMock(return_value=b"fake_jpeg")
@@ -122,7 +122,7 @@ class TestWebSocketServerAdversarial(unittest.IsolatedAsyncioTestCase):
         await server.start()
 
         try:
-            async with websockets.connect("ws://127.0.0.1:8084") as ws:
+            async with websockets.connect("ws://127.0.0.1:8086") as ws:
                 # Receive initial frame
                 frame = await ws.recv()
                 self.assertEqual(frame, b"fake_jpeg")
@@ -148,8 +148,8 @@ class TestWebSocketServerAdversarial(unittest.IsolatedAsyncioTestCase):
             await server.stop()
 
     async def test_concurrent_connections_no_deadlock(self):
-        # Setup WebSocketServer on port 8085
-        server = WebSocketServer(host="127.0.0.1", port=8085, dry_run=True)
+        # Setup WebSocketServer on port 8087
+        server = WebSocketServer(host="127.0.0.1", port=8087, dry_run=True)
         server.capturer = MagicMock()
         server.capturer.capture = MagicMock(return_value=b"fake_frame")
 
@@ -160,7 +160,7 @@ class TestWebSocketServerAdversarial(unittest.IsolatedAsyncioTestCase):
 
         async def client_lifecycle(client_id):
             try:
-                async with websockets.connect("ws://127.0.0.1:8085") as ws:
+                async with websockets.connect("ws://127.0.0.1:8087") as ws:
                     # Read at least one frame from the capture stream
                     frame = await ws.recv()
                     self.assertEqual(frame, b"fake_frame")
