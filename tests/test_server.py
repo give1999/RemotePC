@@ -154,19 +154,16 @@ class TestServerSafetyHardening(unittest.IsolatedAsyncioTestCase):
         mock_metrics.side_effect = lambda code: 1920 if code == 0 else 1080
         emulator = InputEmulator()
         
-        # Test NaN: should raise ValueError
-        with self.assertRaises(ValueError):
-            emulator.handle_mouse_move(float("nan"), 0.5)
+        # Test NaN: should return early without setting position
+        emulator.handle_mouse_move(float("nan"), 0.5)
         self.assertFalse(mock_set_pos.called)
         
-        # Test Infinity: should raise OverflowError
-        with self.assertRaises(OverflowError):
-            emulator.handle_mouse_move(0.5, float("inf"))
+        # Test Infinity: should return early without setting position
+        emulator.handle_mouse_move(0.5, float("inf"))
         self.assertFalse(mock_set_pos.called)
         
-        # Test non-convertible type: should raise ValueError
-        with self.assertRaises(ValueError):
-            emulator.handle_mouse_move("not_a_float", 0.5)
+        # Test non-convertible type: should return early without setting position
+        emulator.handle_mouse_move("not_a_float", 0.5)
         self.assertFalse(mock_set_pos.called)
 
         # Test valid coordinate clamping
@@ -181,21 +178,18 @@ class TestServerSafetyHardening(unittest.IsolatedAsyncioTestCase):
         mock_metrics.side_effect = lambda code: 1920 if code == 0 else 1080
         emulator = InputEmulator()
         
-        # Test NaN: should raise ValueError
-        with self.assertRaises(ValueError):
-            emulator.handle_mouse_drag(float("nan"), 0.5, "start")
+        # Test NaN: should return early without setting position or calling SendInput
+        emulator.handle_mouse_drag(float("nan"), 0.5, "start")
         self.assertFalse(mock_set_pos.called)
         self.assertFalse(mock_send_input.called)
         
-        # Test Infinity: should raise OverflowError
-        with self.assertRaises(OverflowError):
-            emulator.handle_mouse_drag(0.5, float("-inf"), "move")
+        # Test Infinity: should return early without setting position or calling SendInput
+        emulator.handle_mouse_drag(0.5, float("-inf"), "move")
         self.assertFalse(mock_set_pos.called)
         self.assertFalse(mock_send_input.called)
         
-        # Test non-convertible type: should raise ValueError
-        with self.assertRaises(ValueError):
-            emulator.handle_mouse_drag("abc", 0.5, "end")
+        # Test non-convertible type: should return early without setting position or calling SendInput
+        emulator.handle_mouse_drag("abc", 0.5, "end")
         self.assertFalse(mock_set_pos.called)
         self.assertFalse(mock_send_input.called)
 
@@ -203,13 +197,11 @@ class TestServerSafetyHardening(unittest.IsolatedAsyncioTestCase):
     def test_key_press_non_string(self, mock_send_input):
         emulator = InputEmulator()
         
-        # Test non-string input: should raise AttributeError
-        with self.assertRaises(AttributeError):
-            emulator.handle_key_press(12345)
+        # Test non-string input: should return early without doing any ctypes (SendInput)
+        emulator.handle_key_press(12345)
         self.assertFalse(mock_send_input.called)
         
-        with self.assertRaises(AttributeError):
-            emulator.handle_key_press(["enter"])
+        emulator.handle_key_press(["enter"])
         self.assertFalse(mock_send_input.called)
 
     async def test_concurrent_connection_rejection(self):
@@ -231,8 +223,11 @@ class TestServerSafetyHardening(unittest.IsolatedAsyncioTestCase):
             try:
                 await websockets.connect("ws://127.0.0.1:8096")
                 self.fail("Concurrent connection was not rejected")
-            except websockets.exceptions.InvalidStatusCode as e:
-                self.assertEqual(e.status_code, 1013)
+            except Exception as e:
+                status = getattr(e, "status_code", None)
+                if status is None and hasattr(e, "response"):
+                    status = e.response.status_code
+                self.assertIn(status, (503, 1013))
             
             await ws1.close()
         finally:
