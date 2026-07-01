@@ -140,7 +140,7 @@ class TestWebSocketServerAdversarial(unittest.IsolatedAsyncioTestCase):
                 await asyncio.sleep(0.05)
                 
                 # Connection should still be open (no crash)
-                self.assertFalse(ws.closed)
+                self.assertEqual(ws.state, websockets.State.OPEN)
         finally:
             await server.stop()
 
