@@ -200,7 +200,32 @@
             android:scaleType="fitCenter"
             android:contentDescription="Экран удаленного ПК"
             app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintBottom_toTopOf="@id/btn_keyboard" />
+            app:layout_constraintBottom_toTopOf="@id/layout_checkboxes" />
+
+        <LinearLayout
+            android:id="@+id/layout_checkboxes"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:layout_marginStart="16dp"
+            android:layout_marginEnd="16dp"
+            app:layout_constraintBottom_toTopOf="@id/btn_keyboard"
+            app:layout_constraintTop_toBottomOf="@id/iv_screen_stream">
+
+            <CheckBox
+                android:id="@+id/cb_right_click"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="16dp"
+                android:text="ПКМ" />
+
+            <CheckBox
+                android:id="@+id/cb_drag_mode"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Перетаскивание" />
+        </LinearLayout>
 
         <Button
             android:id="@+id/btn_keyboard"

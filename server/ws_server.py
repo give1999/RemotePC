@@ -35,6 +35,11 @@ class WebSocketServer:
         self.capturer.close()
 
     async def handler(self, websocket):
+        if len(self.clients) >= 1:
+            logging.warning(f"Rejecting connection from {websocket.remote_address} - another client is already connected")
+            await websocket.close(1008, "Concurrent connection rejected")
+            return
+            
         self.clients.add(websocket)
         logging.info(f"Client connected from {websocket.remote_address}. Active connections: {len(self.clients)}")
         

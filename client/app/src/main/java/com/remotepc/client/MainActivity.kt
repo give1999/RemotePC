@@ -11,6 +11,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.TextView
@@ -18,12 +19,31 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.tabs.TabLayout
 import com.google.android.material.textfield.TextInputEditText
+import com.google.gson.Gson
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okio.ByteString
+import android.graphics.BitmapFactory
 import java.net.InetSocketAddress
 import java.net.Socket
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var settingsManager: SettingsManager
+    private val okHttpClient = OkHttpClient()
+    private val gson = Gson()
+    private var webSocket: WebSocket? = null
+
+    private lateinit var ivScreenStream: ImageView
+    private lateinit var cbRightClick: CheckBox
+    private lateinit var cbDragMode: CheckBox
+
+    private fun sendCommand(command: Any) {
+        val json = gson.toJson(command)
+        webSocket?.send(json)
+    }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,6 +51,10 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         settingsManager = SettingsManager(this)
+
+        ivScreenStream = findViewById(R.id.iv_screen_stream)
+        cbRightClick = findViewById(R.id.cb_right_click)
+        cbDragMode = findViewById(R.id.cb_drag_mode)
 
         // Элементы вкладок и контейнеров
         val tabLayout = findViewById<TabLayout>(R.id.tabLayout)
@@ -114,28 +138,41 @@ class MainActivity : AppCompatActivity() {
 
             tvConnectionStatus.text = "Статус: Подключение..."
 
-            Thread {
-                var socket: Socket? = null
-                try {
-                    socket = Socket()
-                    socket.connect(InetSocketAddress(ip, port), 2000)
+            webSocket?.close(1000, "Новое подключение")
+            webSocket = null
+
+            val request = Request.Builder().url("ws://$ip:$port").build()
+            webSocket = okHttpClient.newWebSocket(request, object : WebSocketListener() {
+                override fun onOpen(webSocket: WebSocket, response: okhttp3.Response) {
                     runOnUiThread {
                         tvConnectionStatus.text = "Статус: Подключен"
-                        Toast.makeText(this, "Подключение установлено", Toast.LENGTH_SHORT).show()
-                    }
-                } catch (e: Exception) {
-                    runOnUiThread {
-                        tvConnectionStatus.text = "Статус: Ошибка подключения"
-                        Toast.makeText(this, "Ошибка: ${e.localizedMessage}", Toast.LENGTH_LONG).show()
-                    }
-                } finally {
-                    try {
-                        socket?.close()
-                    } catch (ex: Exception) {
-                        // Игнорируем
+                        Toast.makeText(this@MainActivity, "Подключение установлено", Toast.LENGTH_SHORT).show()
                     }
                 }
-            }.start()
+
+                override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+                    val byteArray = bytes.toByteArray()
+                    val bitmap = BitmapFactory.decodeByteArray(byteArray, 0, byteArray.size)
+                    if (bitmap != null) {
+                        runOnUiThread {
+                            ivScreenStream.setImageBitmap(bitmap)
+                        }
+                    }
+                }
+
+                override fun onFailure(webSocket: WebSocket, t: Throwable, response: okhttp3.Response?) {
+                    runOnUiThread {
+                        tvConnectionStatus.text = "Статус: Ошибка подключения"
+                        Toast.makeText(this@MainActivity, "Ошибка: ${t.localizedMessage}", Toast.LENGTH_LONG).show()
+                    }
+                }
+
+                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                    runOnUiThread {
+                        tvConnectionStatus.text = "Статус: Отключен"
+                    }
+                }
+            })
         }
 
         btnAutoDiscover.setOnClickListener {
@@ -157,9 +194,12 @@ class MainActivity : AppCompatActivity() {
         }
 
         // --- Вкладка 3: Управление ---
-        val ivScreenStream = findViewById<ImageView>(R.id.iv_screen_stream)
         val btnKeyboard = findViewById<Button>(R.id.btn_keyboard)
         val hiddenEditText = findViewById<EditText>(R.id.hidden_edit_text)
+
+        var touchStartX = 0f
+        var touchStartY = 0f
+        var touchStartTime = 0L
 
         ivScreenStream.setOnTouchListener { view, event ->
             val x = event.x
@@ -173,15 +213,73 @@ class MainActivity : AppCompatActivity() {
             val normX = relX.coerceIn(0f, 1f)
             val normY = relY.coerceIn(0f, 1f)
 
-            when (event.action) {
-                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP -> {
-                    Log.d("ControlTouch", "Touch: action=${event.action}, x=$normX, y=$normY")
-                    if (event.action == MotionEvent.ACTION_DOWN) {
-                        Toast.makeText(
-                            this,
-                            "Касание: x=${String.format("%.2f", normX)}, y=${String.format("%.2f", normY)}",
-                            Toast.LENGTH_SHORT
-                        ).show()
+            if (cbDragMode.isChecked) {
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        sendCommand(mapOf(
+                            "type" to "mouse_drag",
+                            "x" to normX,
+                            "y" to normY,
+                            "action" to "start"
+                        ))
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        sendCommand(mapOf(
+                            "type" to "mouse_drag",
+                            "x" to normX,
+                            "y" to normY,
+                            "action" to "move"
+                        ))
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        sendCommand(mapOf(
+                            "type" to "mouse_drag",
+                            "x" to normX,
+                            "y" to normY,
+                            "action" to "end"
+                        ))
+                    }
+                }
+            } else {
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN -> {
+                        touchStartX = normX
+                        touchStartY = normY
+                        touchStartTime = System.currentTimeMillis()
+                        sendCommand(mapOf(
+                            "type" to "mouse_move",
+                            "x" to normX,
+                            "y" to normY
+                        ))
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        sendCommand(mapOf(
+                            "type" to "mouse_move",
+                            "x" to normX,
+                            "y" to normY
+                        ))
+                    }
+                    MotionEvent.ACTION_UP -> {
+                        val duration = System.currentTimeMillis() - touchStartTime
+                        val dx = normX - touchStartX
+                        val dy = normY - touchStartY
+                        val dist = Math.hypot(dx.toDouble(), dy.toDouble())
+                        if (dist < 0.02 && duration < 300) {
+                            if (cbRightClick.isChecked) {
+                                sendCommand(mapOf(
+                                    "type" to "mouse_click",
+                                    "button" to "right",
+                                    "action" to "click"
+                                ))
+                                cbRightClick.isChecked = false
+                            } else {
+                                sendCommand(mapOf(
+                                    "type" to "mouse_click",
+                                    "button" to "left",
+                                    "action" to "click"
+                                ))
+                            }
+                        }
                     }
                 }
             }
@@ -199,8 +297,7 @@ class MainActivity : AppCompatActivity() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                 if (count > 0) {
                     val newChar = s?.subSequence(start, start + count).toString()
-                    Log.d("KeyboardInput", "Ввод символа: $newChar")
-                    Toast.makeText(this@MainActivity, "Символ: $newChar", Toast.LENGTH_SHORT).show()
+                    sendCommand(mapOf("type" to "key_press", "key" to newChar))
                 }
             }
             override fun afterTextChanged(s: Editable?) {
@@ -214,13 +311,11 @@ class MainActivity : AppCompatActivity() {
             if (event.action == KeyEvent.ACTION_DOWN) {
                 when (keyCode) {
                     KeyEvent.KEYCODE_DEL -> {
-                        Log.d("KeyboardInput", "Кнопка: Backspace")
-                        Toast.makeText(this@MainActivity, "Кнопка: Backspace", Toast.LENGTH_SHORT).show()
+                        sendCommand(mapOf("type" to "key_press", "key" to "backspace"))
                         return@setOnKeyListener true
                     }
                     KeyEvent.KEYCODE_ENTER -> {
-                        Log.d("KeyboardInput", "Кнопка: Enter")
-                        Toast.makeText(this@MainActivity, "Кнопка: Enter", Toast.LENGTH_SHORT).show()
+                        sendCommand(mapOf("type" to "key_press", "key" to "enter"))
                         return@setOnKeyListener true
                     }
                 }
@@ -235,23 +330,19 @@ class MainActivity : AppCompatActivity() {
         val btnLock = findViewById<Button>(R.id.btn_lock)
 
         btnPowerOff.setOnClickListener {
-            Log.d("PowerControl", "Команда: PowerOff")
-            Toast.makeText(this, "Отправлена команда: Выключение", Toast.LENGTH_SHORT).show()
+            sendCommand(mapOf("type" to "power", "command" to "shutdown"))
         }
 
         btnReboot.setOnClickListener {
-            Log.d("PowerControl", "Команда: Reboot")
-            Toast.makeText(this, "Отправлена команда: Перезагрузка", Toast.LENGTH_SHORT).show()
+            sendCommand(mapOf("type" to "power", "command" to "reboot"))
         }
 
         btnSleep.setOnClickListener {
-            Log.d("PowerControl", "Команда: Sleep")
-            Toast.makeText(this, "Отправлена команда: Сон", Toast.LENGTH_SHORT).show()
+            sendCommand(mapOf("type" to "power", "command" to "sleep"))
         }
 
         btnLock.setOnClickListener {
-            Log.d("PowerControl", "Команда: Lock")
-            Toast.makeText(this, "Отправлена команда: Блокировка", Toast.LENGTH_SHORT).show()
+            sendCommand(mapOf("type" to "power", "command" to "lock"))
         }
     }
 }
