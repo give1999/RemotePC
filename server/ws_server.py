@@ -88,6 +88,20 @@ class WebSocketServer:
             
         self.emulator.update_screen_size()
 
+        # Send active interface MAC and broadcast IP for WOL auto-config
+        try:
+            mac, broadcast = self.get_active_mac_and_broadcast()
+            if mac:
+                config_packet = json.dumps({
+                    "type": "config",
+                    "mac": mac,
+                    "broadcast": broadcast
+                })
+                await websocket.send(config_packet)
+                logging.info(f"Sent WOL config to client: MAC={mac}, Broadcast={broadcast}")
+        except Exception as e:
+            logging.warning(f"Failed to send host config to client: {e}")
+
         stream_task = asyncio.create_task(self.stream_screen_loop(websocket))
         
         try:
@@ -201,3 +215,56 @@ class WebSocketServer:
             logging.error(f"Missing required parameter for {cmd_type}: {e}")
         except ValueError as e:
             logging.error(f"Invalid parameter format in {cmd_type}: {e}")
+
+    def get_active_mac_and_broadcast(self):
+        import psutil
+        import socket
+        
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.connect(("8.8.8.8", 80))
+            local_ip = s.getsockname()[0]
+            s.close()
+        except Exception:
+            local_ip = None
+
+        mac_address = None
+        broadcast_ip = "255.255.255.255"
+
+        if local_ip:
+            addrs = psutil.net_if_addrs()
+            for iface_name, iface_addrs in addrs.items():
+                has_ip = False
+                temp_mac = None
+                temp_broadcast = "255.255.255.255"
+                for addr in iface_addrs:
+                    if addr.family == socket.AF_INET:
+                        if addr.address == local_ip:
+                            has_ip = True
+                            if addr.broadcast:
+                                temp_broadcast = addr.broadcast
+                    elif addr.family == -1:
+                        temp_mac = addr.address
+                if has_ip and temp_mac:
+                    mac_address = temp_mac
+                    broadcast_ip = temp_broadcast
+                    break
+                    
+        if not mac_address:
+            addrs = psutil.net_if_addrs()
+            for iface_name, iface_addrs in addrs.items():
+                temp_mac = None
+                has_ipv4 = False
+                for addr in iface_addrs:
+                    if addr.family == socket.AF_INET and not addr.address.startswith("127."):
+                        has_ipv4 = True
+                    elif addr.family == -1:
+                        temp_mac = addr.address
+                if has_ipv4 and temp_mac:
+                    mac_address = temp_mac
+                    break
+                    
+        if mac_address:
+            mac_address = mac_address.replace("-", ":").upper()
+            
+        return mac_address, broadcast_ip

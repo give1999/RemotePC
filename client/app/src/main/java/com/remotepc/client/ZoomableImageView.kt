@@ -119,7 +119,7 @@ class ZoomableImageView @JvmOverloads constructor(
         val dy = (viewHeight - imgHeight * scale) / 2f
         mMatrix.postTranslate(dx, dy)
         imageMatrix = mMatrix
-        mScaleFactor = scale
+        mScaleFactor = 1f
         mIsInitialized = true
     }
 

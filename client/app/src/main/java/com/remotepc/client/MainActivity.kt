@@ -218,6 +218,28 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
 
+                override fun onMessage(webSocket: WebSocket, text: String) {
+                    runOnUiThread {
+                        try {
+                            val json = org.json.JSONObject(text)
+                            if (json.optString("type") == "config") {
+                                val mac = json.optString("mac")
+                                val broadcast = json.optString("broadcast")
+                                if (mac.isNotEmpty()) {
+                                    settingsManager.macAddress = mac
+                                    etMacAddress.setText(mac)
+                                }
+                                if (broadcast.isNotEmpty()) {
+                                    settingsManager.broadcastIp = broadcast
+                                    etBroadcastIp.setText(broadcast)
+                                }
+                            }
+                        } catch (e: Exception) {
+                            android.util.Log.e("MainActivity", "Failed to parse config packet: $text", e)
+                        }
+                    }
+                }
+
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: okhttp3.Response?) {
                     runOnUiThread {
                         tvConnectionStatus.text = "Статус: Ошибка подключения"
