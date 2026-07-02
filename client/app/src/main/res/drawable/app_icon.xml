@@ -1,0 +1,45 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="100.0"
+    android:viewportHeight="100.0">
+
+    <!-- Pure Black Rounded Background -->
+    <path
+        android:fillColor="#000000"
+        android:pathData="M 16,0 H 84 A 16,16 0 0 1 100,16 V 84 A 16,16 0 0 1 84,100 H 16 A 16,16 0 0 1 0,84 V 16 A 16,16 0 0 1 16,0 Z" />
+
+    <!-- Minimalist White Monitor Outline -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M 26,26 H 74 V 58 H 26 Z" />
+
+    <!-- Monitor Stand -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M 46,58 H 54 V 68 H 46 Z" />
+
+    <!-- Monitor Base -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M 36,68 H 64 V 72 H 36 Z" />
+
+    <!-- Power Symbol inside monitor screen -->
+    <!-- Power Line -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:pathData="M 50,35 V 42" />
+
+    <!-- Power Arc -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:pathData="M 44.5,40 A 6.5,6.5 0 1 0 55.5,40" />
+
+</vector>
