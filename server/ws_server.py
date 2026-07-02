@@ -72,7 +72,9 @@ class WebSocketServer:
         initial_scale = 100
         try:
             import subprocess
-            res = subprocess.run([r"server\SetDpi.exe", "get", "1"], capture_output=True, text=True, check=True)
+            import os
+            dpi_tool_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "SetDpi.exe")
+            res = subprocess.run([dpi_tool_path, "get", "1"], capture_output=True, text=True, check=True)
             output = res.stdout.strip()
             if "Current Resolution:" in output:
                 initial_scale = int(output.split(":")[-1].strip())
@@ -130,7 +132,9 @@ class WebSocketServer:
             # Revert DPI scale to initial
             try:
                 import subprocess
-                subprocess.run([r"server\SetDpi.exe", str(initial_scale), "1"], check=True)
+                import os
+                dpi_tool_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "SetDpi.exe")
+                subprocess.run([dpi_tool_path, str(initial_scale), "1"], check=True)
                 logging.info(f"Automatically reverted DPI scale back to {initial_scale}%")
             except Exception as e:
                 logging.warning(f"Failed to revert DPI scale: {e}")
@@ -203,7 +207,9 @@ class WebSocketServer:
                 scale = int(payload["scale"])
                 try:
                     import subprocess
-                    subprocess.run([r"server\SetDpi.exe", str(scale), "1"], check=True)
+                    import os
+                    dpi_tool_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "SetDpi.exe")
+                    subprocess.run([dpi_tool_path, str(scale), "1"], check=True)
                     logging.info(f"Successfully changed DPI scale to {scale}%")
                     self.emulator.update_screen_size()
                 except Exception as e:
