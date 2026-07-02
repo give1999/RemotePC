@@ -246,7 +246,7 @@ class MainActivity : AppCompatActivity() {
 
                 val scaleStr = scaleOptions[position].replace("%", "")
                 val scaleVal = scaleStr.toIntOrNull() ?: 100
-                sendCommand(ScaleCommand(scale = scaleVal))
+                sendCommand(mapOf("type" to "change_scale", "scale" to scaleVal))
 
                 isUpdatingSpinner = false
             }
@@ -772,7 +772,3 @@ class MainActivity : AppCompatActivity() {
     }
 }
 
-private data class ScaleCommand(
-    val type: String = "change_scale",
-    val scale: Int
-)
