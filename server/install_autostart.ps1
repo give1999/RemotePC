@@ -50,7 +50,18 @@ $taskRun = "\`"$pythonPath\`" \`"$runScript\`""
 $process = Start-Process -FilePath "schtasks.exe" -ArgumentList "/create /tn `"RemotePCServer`" /tr `"$taskRun`" /sc onlogon /rl highest /f" -NoNewWindow -PassThru -Wait
 
 if ($process.ExitCode -eq 0) {
-    Write-Host "Регистрация задачи RemotePCServer в планировщике задач Windows выполнена успешно."
+    try {
+        $task = Get-ScheduledTask -TaskName "RemotePCServer"
+        $task.Settings.DisallowStartIfOnBatteries = $false
+        $task.Settings.StopIfGoingOnBatteries = $false
+        $task.Settings.ExecutionTimeLimit = "PT0S"
+        $task.Settings.RestartCount = 999
+        $task.Settings.RestartInterval = "PT1M"
+        Set-ScheduledTask -InputObject $task -ErrorAction Stop | Out-Null
+        Write-Host "Регистрация задачи RemotePCServer в планировщике задач Windows выполнена успешно (параметры перезапуска и питания настроены)."
+    } catch {
+        Write-Warning "Задача зарегистрирована, но не удалось настроить дополнительные параметры питания и перезапуска: $_"
+    }
 } else {
     Write-Error "Не удалось зарегистрировать задачу в планировщике задач Windows."
     Exit $process.ExitCode

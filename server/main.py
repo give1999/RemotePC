@@ -116,13 +116,22 @@ def main():
         quality=args.quality
     )
 
-    try:
-        asyncio.run(run_server(server))
-    except KeyboardInterrupt:
-        logging.info("Server shutdown initiated via KeyboardInterrupt")
-    except Exception as e:
-        logging.critical(f"Server encountered a critical error: {e}", exc_info=True)
-        sys.exit(1)
+    import time
+
+    while True:
+        try:
+            asyncio.run(run_server(server))
+            break
+        except KeyboardInterrupt:
+            logging.info("Server shutdown initiated via KeyboardInterrupt")
+            break
+        except Exception as e:
+            logging.error(f"Server encountered an error: {e}. Restarting in 5 seconds...", exc_info=True)
+            try:
+                time.sleep(5)
+            except KeyboardInterrupt:
+                logging.info("Server shutdown initiated via KeyboardInterrupt during sleep")
+                break
 
     logging.info("RemotePC Windows Server terminated gracefully")
 
