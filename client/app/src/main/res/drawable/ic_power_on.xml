@@ -3,10 +3,32 @@
     android:height="24dp"
     android:viewportWidth="24.0"
     android:viewportHeight="24.0">
+
+    <!-- Monitor Screen Outline -->
     <path
-        android:fillColor="#FFffffff"
-        android:pathData="M21,2H3C1.9,2 1,2.9 1,4V16C1,17.1 1.9,18 3,18H10V20H8V22H16V20H14V18H21C22.1,18 23,17.1 23,16V4C23,2.9 22.1,2 21,2ZM21,16H3V4H21V16Z" />
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M 3,4 H 21 V 16 H 3 Z" />
+
+    <!-- Monitor Stand -->
     <path
-        android:fillColor="#FFffffff"
-        android:pathData="M11,6H13V10H11V6Z" />
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M 10,16 V 20 H 14 V 16" />
+
+    <!-- Monitor Base -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M 7,20 H 17" />
+
+    <!-- Bolt/Signal representing remote wake -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M 12.5,7 L 9.5,11 H 11.5 L 10.5,14 L 14.5,10 H 12.5 Z" />
+
 </vector>
