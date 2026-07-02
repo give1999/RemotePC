@@ -11,3 +11,9 @@ __pycache__/
 .classpath
 .settings/
 local.properties
+err.txt
+screen.png
+server/window_dump.xml
+server/window_dump2.xml
+scratch/
+*.log
