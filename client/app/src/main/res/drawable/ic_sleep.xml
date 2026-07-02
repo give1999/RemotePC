@@ -3,7 +3,32 @@
     android:height="24dp"
     android:viewportWidth="24.0"
     android:viewportHeight="24.0">
+
+    <!-- Monitor Screen Outline -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M 3,4 H 21 V 16 H 3 Z" />
+
+    <!-- Monitor Stand -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M 10,16 V 20 H 14 V 16" />
+
+    <!-- Monitor Base -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M 7,20 H 17" />
+
+    <!-- Small crescent moon in the center representing sleep mode -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M12.3,2 A7.5,7.5 0 0 0 21.8,11.5 A8.5,8.5 0 1 1 12.3,2 Z" />
+        android:pathData="M 11.5,7.5 A 2.2,2.2 0 0 0 14.2,10.2 A 2.6,2.6 0 1 1 11.5,7.5 Z" />
+
 </vector>
