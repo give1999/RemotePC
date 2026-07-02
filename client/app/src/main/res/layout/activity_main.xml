@@ -451,15 +451,6 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:text="Подключиться"
-                android:layout_marginBottom="8dp" />
-
-            <Button
-                android:id="@+id/btn_auto_discover"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Автопоиск"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:textColor="#FFFFFF"
                 android:layout_marginBottom="24dp" />
 
             <TextView

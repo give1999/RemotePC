@@ -60,39 +60,23 @@ class MainActivity : AppCompatActivity() {
 
     private var isConnected = false
     private var isConnecting = false
+    private var isManuallyDisconnected = false
     private lateinit var tvConnectionStatus: TextView
     private lateinit var tabLayout: TabLayout
+    private lateinit var btnConnect: Button
 
     private val autoConnectHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val autoConnectRunnable = object : Runnable {
         override fun run() {
-            if (!isConnected && !isConnecting) {
+            if (!isConnected && !isConnecting && !isManuallyDisconnected) {
                 val ip = settingsManager.serverIp
                 val port = settingsManager.serverPort
                 if (ip.isNotEmpty()) {
                     android.util.Log.i("MainActivity", "Auto-connecting to $ip:$port...")
                     connectToServer(ip, port)
-                } else {
-                    android.util.Log.i("MainActivity", "No saved IP, starting auto-discovery...")
-                    startSilentAutoDiscover()
                 }
             }
             autoConnectHandler.postDelayed(this, 3000)
-        }
-    }
-
-    private fun startSilentAutoDiscover() {
-        if (isConnecting || isConnected) return
-        isConnecting = true
-        ServerDiscoverer.discover(this, settingsManager.serverIp) { foundIp ->
-            isConnecting = false
-            if (foundIp != null) {
-                settingsManager.serverIp = foundIp
-                runOnUiThread {
-                    findViewById<TextInputEditText>(R.id.et_server_ip)?.setText(foundIp)
-                    connectToServer(foundIp, settingsManager.serverPort)
-                }
-            }
         }
     }
 
@@ -111,8 +95,22 @@ class MainActivity : AppCompatActivity() {
         autoConnectHandler.removeCallbacks(autoConnectRunnable)
     }
 
+    private fun disconnectFromServer() {
+        isManuallyDisconnected = true
+        webSocket?.close(1000, "User disconnected")
+        webSocket = null
+        runOnUiThread {
+            isConnected = false
+            isConnecting = false
+            tvConnectionStatus.text = "Статус: Не подключен"
+            tvConnectionStatus.setTextColor(android.graphics.Color.RED)
+            btnConnect.text = "ПОДКЛЮЧИТЬСЯ"
+        }
+    }
+
     private fun connectToServer(ip: String, port: Int) {
         if (isConnected) return
+        isConnecting = true
         
         runOnUiThread {
             tvConnectionStatus.text = "Статус: Подключение..."
@@ -128,8 +126,10 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     isConnected = true
                     isConnecting = false
+                    isManuallyDisconnected = false
                     tvConnectionStatus.text = "Статус: Подключен"
                     tvConnectionStatus.setTextColor(android.graphics.Color.GREEN)
+                    btnConnect.text = "ОТКЛЮЧИТЬСЯ"
                     Toast.makeText(this@MainActivity, "Подключение установлено", Toast.LENGTH_SHORT).show()
                     tabLayout.getTabAt(0)?.select()
                 }
@@ -173,6 +173,7 @@ class MainActivity : AppCompatActivity() {
                     isConnecting = false
                     tvConnectionStatus.text = "Статус: Не подключен"
                     tvConnectionStatus.setTextColor(android.graphics.Color.RED)
+                    btnConnect.text = "ПОДКЛЮЧИТЬСЯ"
                 }
             }
 
@@ -182,6 +183,7 @@ class MainActivity : AppCompatActivity() {
                     isConnecting = false
                     tvConnectionStatus.text = "Статус: Подключение закрыто"
                     tvConnectionStatus.setTextColor(android.graphics.Color.RED)
+                    btnConnect.text = "ПОДКЛЮЧИТЬСЯ"
                 }
             }
 
@@ -191,6 +193,7 @@ class MainActivity : AppCompatActivity() {
                     isConnecting = false
                     tvConnectionStatus.text = "Статус: Не подключен"
                     tvConnectionStatus.setTextColor(android.graphics.Color.RED)
+                    btnConnect.text = "ПОДКЛЮЧИТЬСЯ"
                 }
             }
         })
@@ -280,8 +283,7 @@ class MainActivity : AppCompatActivity() {
         val etServerPort = findViewById<TextInputEditText>(R.id.et_server_port)
         val etMacAddress = findViewById<TextInputEditText>(R.id.et_mac_address)
         val etBroadcastIp = findViewById<TextInputEditText>(R.id.et_broadcast_ip)
-        val btnConnect = findViewById<Button>(R.id.btn_connect)
-        val btnAutoDiscover = findViewById<Button>(R.id.btn_auto_discover)
+        btnConnect = findViewById<Button>(R.id.btn_connect)
         tvConnectionStatus = findViewById<TextView>(R.id.tv_connection_status)
 
         // Загрузка сохраненных настроек
@@ -290,40 +292,55 @@ class MainActivity : AppCompatActivity() {
         etMacAddress.setText(settingsManager.macAddress)
         etBroadcastIp.setText(settingsManager.broadcastIp)
 
-        btnConnect.setOnClickListener {
-            val ip = etServerIp.text.toString().trim()
-            val portStr = etServerPort.text.toString().trim()
-
-            if (ip.isEmpty() || portStr.isEmpty()) {
-                Toast.makeText(this, "Заполните IP-адрес и Порт", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
+        // Автосохранение при вводе
+        etServerIp.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                settingsManager.serverIp = s.toString().trim()
             }
+        })
+        etServerPort.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                val portVal = s.toString().trim().toIntOrNull() ?: 8082
+                settingsManager.serverPort = portVal
+            }
+        })
+        etMacAddress.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                settingsManager.macAddress = s.toString().trim()
+            }
+        })
+        etBroadcastIp.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: Editable?) {
+                settingsManager.broadcastIp = s.toString().trim()
+            }
+        })
 
-            val port = portStr.toIntOrNull() ?: 8082
-            settingsManager.serverIp = ip
-            settingsManager.serverPort = port
+        btnConnect.setOnClickListener {
+            if (isConnected) {
+                disconnectFromServer()
+            } else {
+                val ip = etServerIp.text.toString().trim()
+                val portStr = etServerPort.text.toString().trim()
 
-            connectToServer(ip, port)
-        }
-
-        btnAutoDiscover.setOnClickListener {
-            tvConnectionStatus.text = "Статус: Автопоиск сервера..."
-            tvConnectionStatus.setTextColor(android.graphics.Color.YELLOW)
-            btnAutoDiscover.isEnabled = false
-
-            ServerDiscoverer.discover(this, settingsManager.serverIp) { foundIp ->
-                btnAutoDiscover.isEnabled = true
-                if (foundIp != null) {
-                    etServerIp.setText(foundIp)
-                    settingsManager.serverIp = foundIp
-                    tvConnectionStatus.text = "Статус: Сервер найден ($foundIp). Подключение..."
-                    tvConnectionStatus.setTextColor(android.graphics.Color.GREEN)
-                    connectToServer(foundIp, settingsManager.serverPort)
-                } else {
-                    tvConnectionStatus.text = "Статус: Сервер не найден"
-                    tvConnectionStatus.setTextColor(android.graphics.Color.RED)
-                    Toast.makeText(this, "Сервер не найден в локальной сети", Toast.LENGTH_LONG).show()
+                if (ip.isEmpty() || portStr.isEmpty()) {
+                    Toast.makeText(this, "Заполните IP-адрес и Порт", Toast.LENGTH_SHORT).show()
+                    return@setOnClickListener
                 }
+
+                val port = portStr.toIntOrNull() ?: 8082
+                settingsManager.serverIp = ip
+                settingsManager.serverPort = port
+
+                isManuallyDisconnected = false
+                connectToServer(ip, port)
             }
         }
 
@@ -633,6 +650,24 @@ class MainActivity : AppCompatActivity() {
         val btnReboot = findViewById<Button>(R.id.btn_reboot)
         val btnSleep = findViewById<Button>(R.id.btn_sleep)
         val btnLock = findViewById<Button>(R.id.btn_lock)
+        val btnWakePc = findViewById<Button>(R.id.btn_wake_pc)
+
+        btnWakePc.setOnClickListener {
+            val mac = settingsManager.macAddress
+            val broadcast = settingsManager.broadcastIp
+            val serverIp = settingsManager.serverIp
+            if (mac.isEmpty()) {
+                Toast.makeText(this, "MAC-адрес не задан. Введите его во вкладке Настройки.", Toast.LENGTH_LONG).show()
+                return@setOnClickListener
+            }
+            WolManager.sendMagicPacket(mac, broadcast, serverIp) { success, error ->
+                if (success) {
+                    Toast.makeText(this, "Пакет включения (WOL) отправлен", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this, "Ошибка отправки: $error", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
 
         btnPowerOff.setOnClickListener {
             sendCommand(mapOf("type" to "power", "command" to "shutdown"))

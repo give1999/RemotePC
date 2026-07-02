@@ -6,6 +6,7 @@ import android.util.Log
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
+import java.net.NetworkInterface
 
 object WolManager {
     private const val TAG = "WolManager"
@@ -14,7 +15,6 @@ object WolManager {
         macAddress: String,
         broadcastIp: String,
         serverIp: String? = null,
-        port: Int = 9,
         callback: (Boolean, String?) -> Unit
     ) {
         val mainHandler = Handler(Looper.getMainLooper())
@@ -40,22 +40,50 @@ object WolManager {
                 }
 
                 val destinations = mutableSetOf<String>()
-                destinations.add(broadcastIp)
+                if (broadcastIp.isNotEmpty()) {
+                    destinations.add(broadcastIp)
+                }
                 destinations.add("255.255.255.255")
                 if (!serverIp.isNullOrEmpty()) {
                     destinations.add(serverIp)
                 }
 
+                // Autodetect all active interface broadcast addresses
+                try {
+                    val interfaces = NetworkInterface.getNetworkInterfaces()
+                    while (interfaces.hasMoreElements()) {
+                        val networkInterface = interfaces.nextElement()
+                        if (networkInterface.isLoopback || !networkInterface.isUp) {
+                            continue
+                        }
+                        for (interfaceAddress in networkInterface.interfaceAddresses) {
+                            val broadcast = interfaceAddress.broadcast
+                            if (broadcast != null) {
+                                val addrStr = broadcast.hostAddress
+                                if (!addrStr.isNullOrEmpty()) {
+                                    destinations.add(addrStr)
+                                }
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    Log.w(TAG, "Failed to get network interface broadcasts", e)
+                }
+
+                val ports = listOf(7, 9)
                 val socket = DatagramSocket()
                 socket.broadcast = true
+                
                 for (dest in destinations) {
-                    try {
-                        val address = InetAddress.getByName(dest)
-                        val packet = DatagramPacket(bytes, bytes.size, address, port)
-                        socket.send(packet)
-                        Log.d(TAG, "Magic Packet successfully sent to $dest:$port for MAC $macAddress")
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Failed to send Magic Packet to $dest", e)
+                    for (port in ports) {
+                        try {
+                            val address = InetAddress.getByName(dest)
+                            val packet = DatagramPacket(bytes, bytes.size, address, port)
+                            socket.send(packet)
+                            Log.d(TAG, "Magic Packet sent to $dest:$port for MAC $macAddress")
+                        } catch (e: Exception) {
+                            Log.w(TAG, "Failed to send to $dest:$port", e)
+                        }
                     }
                 }
                 socket.close()
@@ -64,7 +92,7 @@ object WolManager {
                     callback(true, null)
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Ошибка при отправке Magic Packet", e)
+                Log.e(TAG, "Ошибка отправки Magic Packet", e)
                 mainHandler.post {
                     callback(false, e.localizedMessage ?: e.message)
                 }
