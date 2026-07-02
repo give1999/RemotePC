@@ -27,7 +27,7 @@ class WebSocketServer:
         self.connection_lock = asyncio.Lock()
 
     async def process_request(self, *args, **kwargs):
-        if self.connection_lock.locked() or len(self.clients) >= 1:
+        if self.connection_lock.locked() or len(self.clients) >= 5:
             logging.warning("Rejecting concurrent connection attempt during handshake")
             from websockets.datastructures import Headers
             from websockets.http11 import Response
